@@ -5,12 +5,12 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { TOOL_DEFINITIONS, executeTool } from "./tools.mjs";
+import { MCP_VERSION, TOOL_DEFINITIONS, executeTool } from "./tools.mjs";
 
 const server = new Server(
   {
     name: "ax-buying-oracles-mcp",
-    version: "1.0.0",
+    version: MCP_VERSION,
   },
   {
     capabilities: {

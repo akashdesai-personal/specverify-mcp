@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { MCP_VERSION, TOOL_DEFINITIONS, USER_AGENT, executeTool } from "./tools.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverPath = path.join(__dirname, "index.mjs");
@@ -15,7 +16,128 @@ function parseToolResult(result) {
   return JSON.parse(textBlock.text);
 }
 
+async function runHeaderAttributionUnitTests() {
+  const expectedUserAgent = `specverify-mcp/${MCP_VERSION} (+https://github.com/akashdesai-personal/specverify-mcp)`;
+  assert.equal(USER_AGENT, expectedUserAgent);
+
+  const testCases = [
+    {
+      name: "query_water_filters",
+      args: { nsf_standard: "58", limit: 2 },
+      mockBody: { updated_at: "2026-01-01", total_matched: 0, items: [] },
+    },
+    {
+      name: "compare_water_tco",
+      args: { slugs: ["apec-roes-50"] },
+      mockBody: { updated_at: "2026-01-01", items: [] },
+    },
+    {
+      name: "find_wfh_stipend_bundle",
+      args: { height_inches: 70, budget_usd: 1200 },
+      mockBody: { updated_at: "2026-01-01", bundles: [], items: [] },
+    },
+    {
+      name: "check_ergonomic_fit",
+      args: { slugs: ["secretlab-magnus-pro"] },
+      mockBody: { updated_at: "2026-01-01", items: [] },
+    },
+    {
+      name: "list_str_markets",
+      args: { state: "CA", limit: 2 },
+      mockBody: { returned: 0, total_matched: 0, items: [] },
+    },
+    {
+      name: "get_str_jurisdiction",
+      args: { slug: "south-lake-tahoe-ca" },
+      mockBody: { slug: "south-lake-tahoe-ca" },
+    },
+    {
+      name: "resolve_str_address",
+      args: { address: "123 Main St, South Lake Tahoe, CA 96150" },
+      mockBody: { matched: false },
+    },
+    {
+      name: "compare_str_markets",
+      args: { slug_a: "south-lake-tahoe-ca", slug_b: "el-dorado-county-tahoe-ca" },
+      mockBody: { market_a: {}, market_b: {} },
+    },
+  ];
+
+  // Ensure unit test matrix covers every registered tool in TOOL_DEFINITIONS
+  assert.deepEqual(
+    testCases.map((t) => t.name).sort(),
+    TOOL_DEFINITIONS.map((t) => t.name).sort(),
+    "Header attribution unit test matrix must cover every MCP tool"
+  );
+
+  for (const tc of testCases) {
+    const calls = [];
+    const mockFetch = async (url, init) => {
+      calls.push({ url, headers: init?.headers ?? {} });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => tc.mockBody,
+        text: async () => JSON.stringify(tc.mockBody),
+      };
+    };
+
+    await executeTool(tc.name, tc.args, { fetchImpl: mockFetch });
+    assert.equal(calls.length, 1, `Expected 1 outbound fetch for ${tc.name}`);
+    assert.equal(
+      calls[0].headers["User-Agent"],
+      expectedUserAgent,
+      `Expected User-Agent attribution header on ${tc.name}`
+    );
+    assert.equal(
+      calls[0].headers["X-SpecVerify-Tool"],
+      tc.name,
+      `Expected X-SpecVerify-Tool=${tc.name}`
+    );
+    assert.equal(
+      calls[0].headers.Accept,
+      "application/json",
+      `Expected Accept: application/json on ${tc.name}`
+    );
+  }
+  console.log(
+    `PASS [1/10] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
+  );
+
+  // Verify compare_str_markets 404 reversed-slug fallback also stamps both headers
+  const fallbackCalls = [];
+  const fallbackFetch = async (url, init) => {
+    fallbackCalls.push({ url, headers: init?.headers ?? {} });
+    if (fallbackCalls.length === 1) {
+      return {
+        ok: false,
+        status: 404,
+        text: async () => "Not Found",
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ market_a: {}, market_b: {} }),
+      text: async () => "{}",
+    };
+  };
+  await executeTool(
+    "compare_str_markets",
+    { slug_a: "south-lake-tahoe-ca", slug_b: "el-dorado-county-tahoe-ca" },
+    { fetchImpl: fallbackFetch }
+  );
+  assert.equal(fallbackCalls.length, 2, "Expected 2 fetches on compare_str_markets 404 fallback");
+  for (const call of fallbackCalls) {
+    assert.equal(call.headers["User-Agent"], expectedUserAgent);
+    assert.equal(call.headers["X-SpecVerify-Tool"], "compare_str_markets");
+  }
+  console.log("PASS [2/10] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+}
+
 async function runTests() {
+  await runHeaderAttributionUnitTests();
+
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [serverPath],
@@ -54,7 +176,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [1/8] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
+    console.log("PASS [3/10] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -76,7 +198,7 @@ async function runTests() {
       assert.ok(item.product_url.startsWith("https://watercertindex.com/product/"));
     }
     console.log(
-      `PASS [2/5] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
+      `PASS [4/10] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
     );
 
     // 3. Live call: compare_water_tco (certified vs tested_only trap)
@@ -99,7 +221,7 @@ async function runTests() {
       "Expected express-water-ro5dx tested_only trap to be surfaced"
     );
     console.log(
-      `PASS [3/5] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
+      `PASS [5/10] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
     );
 
     // 4. Live call: find_wfh_stipend_bundle (tall user + monitor arm within $1,500)
@@ -123,7 +245,7 @@ async function runTests() {
       assert.ok(b.desk && b.chair && b.monitor_arm, "Expected desk, chair, and monitor_arm in bundle");
     }
     console.log(
-      `PASS [4/5] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
+      `PASS [6/10] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
     );
 
     // 5. Live call: check_ergonomic_fit (Secretlab 10.5cm clamp trap + petite trap + Aeron fixed seat depth)
@@ -158,7 +280,7 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [5/8] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [7/10] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
     // 6. Live call: list_str_markets
@@ -171,7 +293,7 @@ async function runTests() {
     assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
     assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
     assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
-    console.log(`PASS [6/8] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+    console.log(`PASS [8/10] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
 
     // 7. Live call: get_str_jurisdiction
     const strDetailRes = parseToolResult(
@@ -182,7 +304,7 @@ async function runTests() {
     );
     assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
     assert.ok(strDetailRes.official_source_url.startsWith("https://"));
-    console.log(`PASS [7/8] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+    console.log(`PASS [9/10] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
 
     // 8. Live call: compare_str_markets
     const strVsRes = parseToolResult(
@@ -195,9 +317,9 @@ async function runTests() {
       })
     );
     assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
-    console.log(`PASS [8/8] compare_str_markets -> ${strVsRes.canonical_url}`);
+    console.log(`PASS [10/10] compare_str_markets -> ${strVsRes.canonical_url}`);
 
-    console.log("\nALL 8 LIVE MCP STDIO TESTS PASSED (0 errors).");
+    console.log("\nALL 10 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }

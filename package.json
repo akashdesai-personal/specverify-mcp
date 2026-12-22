@@ -14,6 +14,7 @@
   ],
   "scripts": {
     "start": "node index.mjs",
+    "typecheck": "node --check index.mjs && node --check tools.mjs && node --check test.mjs",
     "test": "node test.mjs"
   },
   "keywords": [

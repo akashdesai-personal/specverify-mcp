@@ -1,24 +1,38 @@
+import { readFileSync } from "node:fs";
+
 export const WATER_API_BASE = "https://watercertindex.com";
 export const WFH_API_BASE = "https://stipendfit.com";
 export const STR_API_BASE = "https://strpermitindex.com";
+
+const PKG = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8")
+);
+export const MCP_VERSION = PKG.version;
+export const USER_AGENT = `specverify-mcp/${MCP_VERSION} (+https://github.com/akashdesai-personal/specverify-mcp)`;
 
 const STR_LEGAL_DISCLAIMER =
   "Municipal ordinance data only—does not verify private HOA/CC&R restrictions and does not constitute legal advice. Verify with local planning departments before closing.";
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const USER_AGENT = "ax-buying-oracles-mcp/1.1.0 (+https://strpermitindex.com)";
 
 function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
-async function fetchJson(url, fetchImpl = fetch) {
+async function fetchJson(url, fetchImpl = fetch, toolName) {
+  if (typeof toolName !== "string" || !toolName.trim()) {
+    throw new Error(
+      "fetchJson requires a non-empty toolName for X-SpecVerify-Tool attribution."
+    );
+  }
+
   const response = await fetchImpl(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
       "User-Agent": USER_AGENT,
+      "X-SpecVerify-Tool": toolName.trim(),
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
@@ -490,7 +504,7 @@ async function handleQueryWaterFilters(args = {}, fetchImpl) {
   params.set("limit", String(args.limit ?? 10));
 
   const queryUrl = `${WATER_API_BASE}/api/v1/query?${params.toString()}`;
-  const data = await fetchJson(queryUrl, fetchImpl);
+  const data = await fetchJson(queryUrl, fetchImpl, "query_water_filters");
 
   const items = (data.items ?? []).map((item) => ({
     slug: item.slug,
@@ -532,7 +546,7 @@ async function handleCompareWaterTco(args = {}, fetchImpl) {
     : 36;
 
   const catalogUrl = `${WATER_API_BASE}/api/v1/query`;
-  const data = await fetchJson(catalogUrl, fetchImpl);
+  const data = await fetchJson(catalogUrl, fetchImpl, "compare_water_tco");
   const bySlug = new Map((data.items ?? []).map((p) => [p.slug.toLowerCase(), p]));
 
   const requested = args.slugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
@@ -648,7 +662,7 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
   const queryUrl = `${WFH_API_BASE}/api/v1/query?height_in=${encodeURIComponent(
     String(heightInches)
   )}&budget_usd=${encodeURIComponent(String(budgetUsd))}`;
-  const data = await fetchJson(queryUrl, fetchImpl);
+  const data = await fetchJson(queryUrl, fetchImpl, "find_wfh_stipend_bundle");
 
   const targets = calculateBifmaTargets(heightInches);
   const rawBundles = Array.isArray(data.bundles) ? data.bundles : [];
@@ -798,7 +812,7 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
   const targets = heightInches !== undefined ? calculateBifmaTargets(heightInches) : null;
 
   const catalogUrl = `${WFH_API_BASE}/api/v1/query`;
-  const data = await fetchJson(catalogUrl, fetchImpl);
+  const data = await fetchJson(catalogUrl, fetchImpl, "check_ergonomic_fit");
   const bySlug = new Map((data.items ?? []).map((p) => [p.slug.toLowerCase(), p]));
 
   const requested = args.slugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
@@ -1084,7 +1098,7 @@ async function handleListStrMarkets(args = {}, fetchImpl) {
 
   const qs = params.toString();
   const queryUrl = `${STR_API_BASE}/api/v1/query${qs ? `?${qs}` : ""}`;
-  const data = await fetchJson(queryUrl, fetchImpl);
+  const data = await fetchJson(queryUrl, fetchImpl, "list_str_markets");
   return withStrDisclaimer({
     source: "STR Permit Index (primary-source .gov municipal & county ordinance dataset)",
     canonical_site: STR_API_BASE,
@@ -1096,7 +1110,7 @@ async function handleListStrMarkets(args = {}, fetchImpl) {
 async function handleGetStrJurisdiction(args = {}, fetchImpl) {
   const slug = validateStrSlug(args.slug, "slug");
   const url = `${STR_API_BASE}/markets/${encodeURIComponent(slug)}`;
-  const data = await fetchJson(url, fetchImpl);
+  const data = await fetchJson(url, fetchImpl, "get_str_jurisdiction");
   return withStrDisclaimer({
     source: "STR Permit Index (verified municipal/county ordinance record)",
     canonical_site: STR_API_BASE,
@@ -1123,7 +1137,7 @@ async function handleResolveStrAddress(args = {}, fetchImpl) {
     params.set("lon", String(args.lon));
   }
   const url = `${STR_API_BASE}/api/v1/resolve-address?${params.toString()}`;
-  const data = await fetchJson(url, fetchImpl);
+  const data = await fetchJson(url, fetchImpl, "resolve_str_address");
   return withStrDisclaimer({
     source: "STR Permit Index (US Census Geocoder boundary resolution + verified STR rules)",
     canonical_site: STR_API_BASE,
@@ -1141,11 +1155,11 @@ async function handleCompareStrMarkets(args = {}, fetchImpl) {
   let resolvedUrl = primaryUrl;
   let data;
   try {
-    data = await fetchJson(primaryUrl, fetchImpl);
+    data = await fetchJson(primaryUrl, fetchImpl, "compare_str_markets");
   } catch (err) {
     if (err instanceof Error && err.message.includes("HTTP 404")) {
       const reversedUrl = `${STR_API_BASE}/vs/${encodeURIComponent(slugB)}-vs-${encodeURIComponent(slugA)}`;
-      data = await fetchJson(reversedUrl, fetchImpl);
+      data = await fetchJson(reversedUrl, fetchImpl, "compare_str_markets");
       resolvedUrl = reversedUrl;
     } else {
       throw err;
