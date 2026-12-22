@@ -1,0 +1,42 @@
+{
+  "name": "ax-buying-oracles-mcp",
+  "version": "1.0.0",
+  "description": "Zero-auth MCP server for SpecVerify AX Buying Oracles — live NSF/WQA/IAPMO water filter certifications & 3-year OEM TCO (watercertindex.com) and BIFMA G1 WFH ergonomic stipend bundles (stipendfit.com).",
+  "type": "module",
+  "main": "./index.mjs",
+  "bin": {
+    "ax-buying-oracles-mcp": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "tools.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node test.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "water-filters",
+    "nsf-certification",
+    "pfas",
+    "tco",
+    "ergonomics",
+    "standing-desk",
+    "bifma",
+    "wfh-stipend",
+    "watercertindex",
+    "stipendfit"
+  ],
+  "author": "SpecVerify Media",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "homepage": "https://watercertindex.com",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0"
+  }
+}
