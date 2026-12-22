@@ -1,7 +1,7 @@
 {
   "name": "ax-buying-oracles-mcp",
-  "version": "1.0.0",
-  "description": "Zero-auth MCP server for SpecVerify AX Buying Oracles — live NSF/WQA/IAPMO water filter certifications & 3-year OEM TCO (watercertindex.com) and BIFMA G1 WFH ergonomic stipend bundles (stipendfit.com).",
+  "version": "1.1.0",
+  "description": "Zero-auth MCP server for SpecVerify Oracles — live NSF/WQA/IAPMO water filter certifications & 3-year OEM TCO (watercertindex.com), BIFMA G1 WFH ergonomic stipend bundles (stipendfit.com), and US short-term rental permit ordinances & Census boundary verification (strpermitindex.com).",
   "type": "module",
   "main": "./index.mjs",
   "bin": {
@@ -28,7 +28,11 @@
     "bifma",
     "wfh-stipend",
     "watercertindex",
-    "stipendfit"
+    "stipendfit",
+    "strpermitindex",
+    "short-term-rental",
+    "airbnb-regulations",
+    "municipal-ordinances"
   ],
   "author": "SpecVerify Media",
   "license": "MIT",

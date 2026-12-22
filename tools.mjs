@@ -1,8 +1,13 @@
 export const WATER_API_BASE = "https://watercertindex.com";
 export const WFH_API_BASE = "https://stipendfit.com";
+export const STR_API_BASE = "https://strpermitindex.com";
+
+const STR_LEGAL_DISCLAIMER =
+  "Municipal ordinance data only—does not verify private HOA/CC&R restrictions and does not constitute legal advice. Verify with local planning departments before closing.";
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const USER_AGENT = "ax-buying-oracles-mcp/1.0.0 (+https://watercertindex.com)";
+const USER_AGENT = "ax-buying-oracles-mcp/1.1.0 (+https://strpermitindex.com)";
 
 function round2(value) {
   return Math.round(value * 100) / 100;
@@ -303,6 +308,158 @@ export const TOOL_DEFINITIONS = [
         },
       },
       required: ["slugs"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_str_markets",
+    description:
+      "Query 45 primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
+      "Zero auth required. Filter by state, region, jurisdiction_type (incorporated_city, mcd_town, or unincorporated_county), " +
+      "investor_legal (non-owner-occupied legality), permit transferability, max lodging/TOT tax, and optional field projection. " +
+      "Municipal ordinance data only—does not verify private HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "List & Filter Verified US STR Markets",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: {
+          type: "string",
+          description: "Two-letter US state code (e.g. 'CA', 'NY', 'UT', 'CO', 'FL', 'AZ', 'TN').",
+        },
+        region: {
+          type: "string",
+          description: "Optional geographic region filter (e.g. 'Tahoe', 'Hamptons', 'Smokies').",
+        },
+        jurisdiction_type: {
+          type: "string",
+          enum: ["incorporated_city", "mcd_town", "unincorporated_county"],
+          description: "Governing legal entity type: 'incorporated_city', 'mcd_town', or 'unincorporated_county'.",
+        },
+        investor_legal: {
+          type: "string",
+          enum: ["legal_open", "legal_capped_waitlist", "zoning_restricted", "banned"],
+          description: "Filter by non-owner-occupied investor STR legality tier.",
+        },
+        transferable: {
+          type: "boolean",
+          description: "Filter by whether an existing STR permit transfers upon property sale.",
+        },
+        fields: {
+          oneOf: [
+            { type: "string" },
+            { type: "array", items: { type: "string" } },
+          ],
+          description: "Optional comma-separated string or array of fields to project.",
+        },
+        max_tot_pct: {
+          type: "number",
+          minimum: 0,
+          description: "Optional maximum combined transient occupancy / lodging tax percentage.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Optional maximum number of jurisdictions to return.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_str_jurisdiction",
+    description:
+      "Fetch the complete primary-source verified STR ordinance record, permit caps, waitlist status, transferability, " +
+      "lodging tax rate, and official .gov / municipal code citations for a specific jurisdiction slug from STR Permit Index (strpermitindex.com). " +
+      "Zero auth required. Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "Get Verified STR Ordinance Record by Jurisdiction Slug",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: {
+          type: "string",
+          description: "Canonical jurisdiction slug (e.g. 'south-lake-tahoe-ca', 'el-dorado-county-tahoe-ca').",
+        },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "resolve_str_address",
+    description:
+      "Resolve a US street address (or optional lat/lon coordinates for rural TIGER/Line fallback) via the official US Census Geocoder " +
+      "to determine its exact governing jurisdiction (incorporated_city vs mcd_town vs unincorporated_county) and return matched STR legality rules " +
+      "and .gov citations from STR Permit Index (strpermitindex.com). Zero auth required. Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "Resolve US Street Address to Governing STR Rules",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        address: {
+          type: "string",
+          description: "Full US street address including city, state, and ZIP.",
+        },
+        lat: {
+          type: "number",
+          minimum: -90,
+          maximum: 90,
+          description: "Optional WGS84 latitude for coordinate fallback (pair with lon).",
+        },
+        lon: {
+          type: "number",
+          minimum: -180,
+          maximum: 180,
+          description: "Optional WGS84 longitude for coordinate fallback (pair with lat).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "compare_str_markets",
+    description:
+      "Fetch a side-by-side regulatory comparison of two US STR jurisdictions (such as an incorporated city vs its surrounding " +
+      "unincorporated county) from STR Permit Index (strpermitindex.com). Zero auth required. " +
+      "Highlights permit caps, investor legality, transferability, TOT rates, and .gov citations. " +
+      "Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "Compare Two US STR Jurisdictions Side by Side",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug_a: {
+          type: "string",
+          description: "First jurisdiction slug (e.g. 'south-lake-tahoe-ca').",
+        },
+        slug_b: {
+          type: "string",
+          description: "Second jurisdiction slug (e.g. 'el-dorado-county-tahoe-ca').",
+        },
+      },
+      required: ["slug_a", "slug_b"],
       additionalProperties: false,
     },
   },
@@ -869,6 +1026,140 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
   };
 }
 
+function validateStrSlug(raw, paramName) {
+  if (typeof raw !== "string" || !raw.trim()) {
+    throw new Error(`Parameter '${paramName}' must be a non-empty jurisdiction slug.`);
+  }
+  const slug = raw.trim().toLowerCase();
+  if (!SLUG_PATTERN.test(slug)) {
+    throw new Error(`Invalid ${paramName} '${raw}'. Must be lowercase hyphen-separated.`);
+  }
+  return slug;
+}
+
+function withStrDisclaimer(payload) {
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    const existing = typeof payload.disclaimer === "string" ? payload.disclaimer : "";
+    if (/hoa|cc&r/i.test(existing) && /legal advice/i.test(existing)) {
+      return payload;
+    }
+    return { ...payload, disclaimer: STR_LEGAL_DISCLAIMER };
+  }
+  return { data: payload, disclaimer: STR_LEGAL_DISCLAIMER };
+}
+
+async function handleListStrMarkets(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  if (typeof args.state === "string" && args.state.trim()) {
+    params.set("state", args.state.trim().toUpperCase());
+  }
+  if (typeof args.region === "string" && args.region.trim()) {
+    params.set("region", args.region.trim());
+  }
+  if (typeof args.jurisdiction_type === "string" && args.jurisdiction_type.trim()) {
+    params.set("jurisdiction_type", args.jurisdiction_type.trim());
+  }
+  if (typeof args.investor_legal === "string" && args.investor_legal.trim()) {
+    params.set("investor_legal", args.investor_legal.trim());
+  }
+  if (typeof args.transferable === "boolean") {
+    params.set("transferable", String(args.transferable));
+  }
+  if (args.fields !== undefined) {
+    const rawFields = Array.isArray(args.fields)
+      ? args.fields.map((f) => String(f).trim()).filter(Boolean).join(",")
+      : String(args.fields)
+          .split(",")
+          .map((f) => f.trim())
+          .filter(Boolean)
+          .join(",");
+    if (rawFields) params.set("fields", rawFields);
+  }
+  if (typeof args.max_tot_pct === "number" && Number.isFinite(args.max_tot_pct)) {
+    params.set("max_tot_pct", String(args.max_tot_pct));
+  }
+  if (typeof args.limit === "number" && Number.isInteger(args.limit) && args.limit > 0) {
+    params.set("limit", String(args.limit));
+  }
+
+  const qs = params.toString();
+  const queryUrl = `${STR_API_BASE}/api/v1/query${qs ? `?${qs}` : ""}`;
+  const data = await fetchJson(queryUrl, fetchImpl);
+  return withStrDisclaimer({
+    source: "STR Permit Index (primary-source .gov municipal & county ordinance dataset)",
+    canonical_site: STR_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  });
+}
+
+async function handleGetStrJurisdiction(args = {}, fetchImpl) {
+  const slug = validateStrSlug(args.slug, "slug");
+  const url = `${STR_API_BASE}/markets/${encodeURIComponent(slug)}`;
+  const data = await fetchJson(url, fetchImpl);
+  return withStrDisclaimer({
+    source: "STR Permit Index (verified municipal/county ordinance record)",
+    canonical_site: STR_API_BASE,
+    canonical_url: url,
+    markdown_url: `${url}.md`,
+    ...data,
+  });
+}
+
+async function handleResolveStrAddress(args = {}, fetchImpl) {
+  const address = typeof args.address === "string" ? args.address.trim() : "";
+  const hasLat = args.lat !== undefined;
+  const hasLon = args.lon !== undefined;
+  if (hasLat !== hasLon) {
+    throw new Error("Parameters 'lat' and 'lon' must be provided together.");
+  }
+  if (!address && !(hasLat && hasLon)) {
+    throw new Error("Provide a US street 'address' or both 'lat' and 'lon' coordinates.");
+  }
+  const params = new URLSearchParams();
+  if (address) params.set("address", address);
+  if (hasLat && hasLon) {
+    params.set("lat", String(args.lat));
+    params.set("lon", String(args.lon));
+  }
+  const url = `${STR_API_BASE}/api/v1/resolve-address?${params.toString()}`;
+  const data = await fetchJson(url, fetchImpl);
+  return withStrDisclaimer({
+    source: "STR Permit Index (US Census Geocoder boundary resolution + verified STR rules)",
+    canonical_site: STR_API_BASE,
+    ...data,
+  });
+}
+
+async function handleCompareStrMarkets(args = {}, fetchImpl) {
+  const slugA = validateStrSlug(args.slug_a, "slug_a");
+  const slugB = validateStrSlug(args.slug_b, "slug_b");
+  if (slugA === slugB) {
+    throw new Error(`Parameters 'slug_a' and 'slug_b' must be different (both '${slugA}').`);
+  }
+  const primaryUrl = `${STR_API_BASE}/vs/${encodeURIComponent(slugA)}-vs-${encodeURIComponent(slugB)}`;
+  let resolvedUrl = primaryUrl;
+  let data;
+  try {
+    data = await fetchJson(primaryUrl, fetchImpl);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("HTTP 404")) {
+      const reversedUrl = `${STR_API_BASE}/vs/${encodeURIComponent(slugB)}-vs-${encodeURIComponent(slugA)}`;
+      data = await fetchJson(reversedUrl, fetchImpl);
+      resolvedUrl = reversedUrl;
+    } else {
+      throw err;
+    }
+  }
+  return withStrDisclaimer({
+    source: "STR Permit Index (side-by-side STR ordinance comparison)",
+    canonical_site: STR_API_BASE,
+    canonical_url: resolvedUrl,
+    markdown_url: `${resolvedUrl}.md`,
+    ...data,
+  });
+}
+
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
   switch (name) {
     case "query_water_filters":
@@ -879,6 +1170,14 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleFindWfhStipendBundle(args, fetchImpl);
     case "check_ergonomic_fit":
       return handleCheckErgonomicFit(args, fetchImpl);
+    case "list_str_markets":
+      return handleListStrMarkets(args, fetchImpl);
+    case "get_str_jurisdiction":
+      return handleGetStrJurisdiction(args, fetchImpl);
+    case "resolve_str_address":
+      return handleResolveStrAddress(args, fetchImpl);
+    case "compare_str_markets":
+      return handleCompareStrMarkets(args, fetchImpl);
     default:
       throw new Error(
         `Unknown tool '${name}'. Available tools: ${TOOL_DEFINITIONS.map((t) => t.name).join(", ")}`

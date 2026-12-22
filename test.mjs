@@ -30,14 +30,18 @@ async function runTests() {
   await client.connect(transport);
 
   try {
-    // 1. Verify tools/list returns all 4 expected tools with AX-SEO descriptions
+    // 1. Verify tools/list returns all 8 expected tools with AX-SEO descriptions
     const listed = await client.listTools();
     const names = listed.tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
       "check_ergonomic_fit",
+      "compare_str_markets",
       "compare_water_tco",
       "find_wfh_stipend_bundle",
+      "get_str_jurisdiction",
+      "list_str_markets",
       "query_water_filters",
+      "resolve_str_address",
     ]);
     for (const tool of listed.tools) {
       assert.ok(
@@ -50,7 +54,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [1/5] tools/list -> 4 AX-SEO tools verified:", names.join(", "));
+    console.log("PASS [1/8] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -154,10 +158,46 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [5/5] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [5/8] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
-    console.log("\nALL 5 LIVE MCP STDIO TESTS PASSED (0 errors).");
+    // 6. Live call: list_str_markets
+    const strListRes = parseToolResult(
+      await client.callTool({
+        name: "list_str_markets",
+        arguments: { state: "CA", limit: 5 },
+      })
+    );
+    assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
+    assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
+    assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
+    console.log(`PASS [6/8] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+
+    // 7. Live call: get_str_jurisdiction
+    const strDetailRes = parseToolResult(
+      await client.callTool({
+        name: "get_str_jurisdiction",
+        arguments: { slug: "south-lake-tahoe-ca" },
+      })
+    );
+    assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
+    assert.ok(strDetailRes.official_source_url.startsWith("https://"));
+    console.log(`PASS [7/8] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+
+    // 8. Live call: compare_str_markets
+    const strVsRes = parseToolResult(
+      await client.callTool({
+        name: "compare_str_markets",
+        arguments: {
+          slug_a: "south-lake-tahoe-ca",
+          slug_b: "el-dorado-county-tahoe-ca",
+        },
+      })
+    );
+    assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
+    console.log(`PASS [8/8] compare_str_markets -> ${strVsRes.canonical_url}`);
+
+    console.log("\nALL 8 LIVE MCP STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }
