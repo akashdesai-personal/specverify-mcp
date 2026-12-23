@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -101,7 +102,7 @@ async function runHeaderAttributionUnitTests() {
     );
   }
   console.log(
-    `PASS [1/10] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
+    `PASS [1/11] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
   );
 
   // Verify compare_str_markets 404 reversed-slug fallback also stamps both headers
@@ -132,11 +133,42 @@ async function runHeaderAttributionUnitTests() {
     assert.equal(call.headers["User-Agent"], expectedUserAgent);
     assert.equal(call.headers["X-SpecVerify-Tool"], "compare_str_markets");
   }
-  console.log("PASS [2/10] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+  console.log("PASS [2/11] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+}
+
+function runRegistryMetadataTests() {
+  const pkg = JSON.parse(readFileSync(path.join(__dirname, "package.json"), "utf8"));
+  const serverJson = JSON.parse(readFileSync(path.join(__dirname, "server.json"), "utf8"));
+  const smitheryYaml = readFileSync(path.join(__dirname, "smithery.yaml"), "utf8");
+
+  assert.equal(pkg.name, "specverify-mcp");
+  assert.equal(pkg.mcpName, serverJson.name, "package.json mcpName must match server.json name");
+  assert.equal(pkg.version, serverJson.version, "package.json version must match server.json version");
+  assert.equal(pkg.bin?.["specverify-mcp"], "./index.mjs");
+  assert.equal(pkg.license, "MIT");
+  assert.ok(serverJson.description.length > 0 && serverJson.description.length <= 100, "server.json description must be <= 100 chars");
+  assert.equal(serverJson.packages?.[0]?.registryType, "npm");
+  assert.equal(serverJson.packages?.[0]?.identifier, pkg.name);
+  assert.equal(serverJson.packages?.[0]?.version, pkg.version);
+  assert.equal(serverJson.packages?.[0]?.transport?.type, "stdio");
+
+  const metaTools = serverJson._meta?.["io.modelcontextprotocol.registry/publisher-provided"]?.tools ?? [];
+  assert.deepEqual(
+    metaTools.map((t) => t.name).sort(),
+    TOOL_DEFINITIONS.map((t) => t.name).sort(),
+    "server.json publisher-provided tools must match TOOL_DEFINITIONS"
+  );
+  assert.ok(smitheryYaml.includes("type: stdio"), "smithery.yaml must declare stdio transport");
+  assert.ok(smitheryYaml.includes("specverify-mcp"), "smithery.yaml must invoke specverify-mcp");
+
+  console.log(
+    `PASS [3/11] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
+  );
 }
 
 async function runTests() {
   await runHeaderAttributionUnitTests();
+  runRegistryMetadataTests();
 
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -145,7 +177,7 @@ async function runTests() {
   });
 
   const client = new Client(
-    { name: "ax-buying-oracles-mcp-test", version: "1.0.0" },
+    { name: "specverify-mcp-test", version: "1.0.0" },
     { capabilities: {} }
   );
 
@@ -176,7 +208,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [3/10] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
+    console.log("PASS [4/11] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -198,7 +230,7 @@ async function runTests() {
       assert.ok(item.product_url.startsWith("https://watercertindex.com/product/"));
     }
     console.log(
-      `PASS [4/10] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
+      `PASS [5/11] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
     );
 
     // 3. Live call: compare_water_tco (certified vs tested_only trap)
@@ -221,7 +253,7 @@ async function runTests() {
       "Expected express-water-ro5dx tested_only trap to be surfaced"
     );
     console.log(
-      `PASS [5/10] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
+      `PASS [6/11] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
     );
 
     // 4. Live call: find_wfh_stipend_bundle (tall user + monitor arm within $1,500)
@@ -245,7 +277,7 @@ async function runTests() {
       assert.ok(b.desk && b.chair && b.monitor_arm, "Expected desk, chair, and monitor_arm in bundle");
     }
     console.log(
-      `PASS [6/10] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
+      `PASS [7/11] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
     );
 
     // 5. Live call: check_ergonomic_fit (Secretlab 10.5cm clamp trap + petite trap + Aeron fixed seat depth)
@@ -280,7 +312,7 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [7/10] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [8/11] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
     // 6. Live call: list_str_markets
@@ -293,7 +325,7 @@ async function runTests() {
     assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
     assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
     assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
-    console.log(`PASS [8/10] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+    console.log(`PASS [9/11] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
 
     // 7. Live call: get_str_jurisdiction
     const strDetailRes = parseToolResult(
@@ -304,7 +336,7 @@ async function runTests() {
     );
     assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
     assert.ok(strDetailRes.official_source_url.startsWith("https://"));
-    console.log(`PASS [9/10] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+    console.log(`PASS [10/11] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
 
     // 8. Live call: compare_str_markets
     const strVsRes = parseToolResult(
@@ -317,9 +349,9 @@ async function runTests() {
       })
     );
     assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
-    console.log(`PASS [10/10] compare_str_markets -> ${strVsRes.canonical_url}`);
+    console.log(`PASS [11/11] compare_str_markets -> ${strVsRes.canonical_url}`);
 
-    console.log("\nALL 10 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
+    console.log("\nALL 11 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }

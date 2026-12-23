@@ -1,0 +1,104 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.akashdesai-personal/specverify-mcp",
+  "title": "SpecVerify MCP",
+  "description": "Zero-auth verified specs: NSF water filters, BIFMA WFH ergonomics, and US STR permit ordinances.",
+  "version": "1.1.0",
+  "websiteUrl": "https://github.com/akashdesai-personal/specverify-mcp",
+  "repository": {
+    "url": "https://github.com/akashdesai-personal/specverify-mcp",
+    "source": "github",
+    "id": "1507545890"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "specverify-mcp",
+      "version": "1.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "authentication": "none",
+      "readOnly": true,
+      "dataSources": [
+        {
+          "name": "WaterCertIndex",
+          "url": "https://watercertindex.com",
+          "api": "https://watercertindex.com/api/v1/query",
+          "tools": [
+            "query_water_filters",
+            "compare_water_tco"
+          ]
+        },
+        {
+          "name": "StipendFit",
+          "url": "https://stipendfit.com",
+          "api": "https://stipendfit.com/api/v1/query",
+          "tools": [
+            "find_wfh_stipend_bundle",
+            "check_ergonomic_fit"
+          ]
+        },
+        {
+          "name": "STR Permit Index",
+          "url": "https://strpermitindex.com",
+          "api": "https://strpermitindex.com/api/v1/query",
+          "tools": [
+            "list_str_markets",
+            "get_str_jurisdiction",
+            "resolve_str_address",
+            "compare_str_markets"
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "query_water_filters",
+          "source": "https://watercertindex.com",
+          "summary": "Filter 20 audited water filters by NSF/ANSI standard (42, 53, 58, 401, P473), strict PFAS certification, form factor, and max 3-year OEM TCO."
+        },
+        {
+          "name": "compare_water_tco",
+          "source": "https://watercertindex.com",
+          "summary": "Compute deterministic 36-month (or custom horizon) OEM filter replacement TCO and third-party certified vs tested_only scope breakdown."
+        },
+        {
+          "name": "find_wfh_stipend_bundle",
+          "source": "https://stipendfit.com",
+          "summary": "Rank BIFMA G1 anthropometrically valid standing desk + ergonomic chair (+ optional clamp-compatible monitor arm) bundles for height, weight, and WFH stipend budget."
+        },
+        {
+          "name": "check_ergonomic_fit",
+          "source": "https://stipendfit.com",
+          "summary": "Audit desk, chair, and monitor arm slugs for petite (<5'4\") traps, tall 45\"+ wobble, Secretlab MAGNUS Pro 10.5cm clamp traps, and Aeron A/B/C fixed seat depth."
+        },
+        {
+          "name": "list_str_markets",
+          "source": "https://strpermitindex.com",
+          "summary": "Filter 45 primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
+        },
+        {
+          "name": "get_str_jurisdiction",
+          "source": "https://strpermitindex.com",
+          "summary": "Fetch complete primary-source STR ordinance dossier, permit cap, waitlist status, and .gov citation for a jurisdiction slug."
+        },
+        {
+          "name": "resolve_str_address",
+          "source": "https://strpermitindex.com",
+          "summary": "Resolve a US street address or lat/lon coordinates via US Census TIGER/Line boundaries to its governing STR jurisdiction and matched ordinance rules."
+        },
+        {
+          "name": "compare_str_markets",
+          "source": "https://strpermitindex.com",
+          "summary": "Compare two neighboring US STR jurisdictions (e.g., incorporated city vs unincorporated county) side-by-side."
+        }
+      ]
+    }
+  }
+}

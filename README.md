@@ -1,4 +1,4 @@
-# AX Buying Oracles MCP Server (`ax-buying-oracles-mcp`)
+# SpecVerify MCP (`specverify-mcp`)
 
 Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic, primary-source verified product specs, certifications, and calculators backed live by:
 
@@ -6,7 +6,7 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 - **[StipendFit](https://stipendfit.com)** — 25 audited standing desks, ergonomic chairs, and monitor arms with BIFMA G1 anthropometric height math, `$500`–`$2,000` corporate WFH stipend bundle optimization, and hardware-trap auditing (petite `<5'4"` traps, `45"+` tall wobble, Secretlab MAGNUS Pro 10.5cm clamp traps, and Herman Miller Aeron A/B/C fixed seat depth).
 - **[STR Permit Index](https://strpermitindex.com)** — 45 primary-source verified US short-term rental jurisdictions (plus 20 head-to-head `/vs/` boundary comparisons) with `.gov` ordinance citations, permit caps, waitlists, transferability, TOT taxes, and live US Census TIGER/Line boundary resolution.
 
-**No API keys. No sign-up. Zero scraping.** Every tool calls our live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, and `https://strpermitindex.com/api/v1/query`).
+**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, and `https://strpermitindex.com/api/v1/query`).
 
 ---
 
@@ -25,15 +25,17 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 
 ---
 
-## Quick Start (1-Command `npx`)
+## Quick Start (`npx`)
 
 ```bash
-npx -y ax-buying-oracles-mcp
+npx -y specverify-mcp
 ```
 
-Or run locally from this directory:
+Or run locally from source:
 
 ```bash
+git clone https://github.com/akashdesai-personal/specverify-mcp.git
+cd specverify-mcp
 npm install
 npm start
 ```
@@ -47,12 +49,18 @@ npm start
 ```json
 {
   "mcpServers": {
-    "ax-buying-oracles": {
+    "specverify": {
       "command": "npx",
-      "args": ["-y", "ax-buying-oracles-mcp"]
+      "args": ["-y", "specverify-mcp"]
     }
   }
 }
+```
+
+### Claude Code
+
+```bash
+claude mcp add specverify -- npx -y specverify-mcp
 ```
 
 ### Cursor (`.cursor/mcp.json`)
@@ -60,9 +68,9 @@ npm start
 ```json
 {
   "mcpServers": {
-    "ax-buying-oracles": {
+    "specverify": {
       "command": "npx",
-      "args": ["-y", "ax-buying-oracles-mcp"]
+      "args": ["-y", "specverify-mcp"]
     }
   }
 }
@@ -73,22 +81,22 @@ npm start
 ```json
 {
   "mcpServers": {
-    "ax-buying-oracles": {
+    "specverify": {
       "command": "npx",
-      "args": ["-y", "ax-buying-oracles-mcp"]
+      "args": ["-y", "specverify-mcp"]
     }
   }
 }
 ```
 
-### Local Development Config (Before npm Publish)
+### Local Development Config
 
 ```json
 {
   "mcpServers": {
-    "ax-buying-oracles": {
+    "specverify": {
       "command": "node",
-      "args": ["/absolute/path/to/mcp-server/index.mjs"]
+      "args": ["/absolute/path/to/specverify-mcp/index.mjs"]
     }
   }
 }
@@ -96,12 +104,12 @@ npm start
 
 ---
 
-## Automated Live Verification
+## Verification
 
-Run the end-to-end stdio MCP smoke test against both live production APIs:
+Run syntax checks, unit tests (header attribution + registry metadata parity), and end-to-end live stdio MCP tests:
 
 ```bash
-npm test
+npm run typecheck && npm test
 ```
 
 ---

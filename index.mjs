@@ -9,7 +9,7 @@ import { MCP_VERSION, TOOL_DEFINITIONS, executeTool } from "./tools.mjs";
 
 const server = new Server(
   {
-    name: "ax-buying-oracles-mcp",
+    name: "specverify-mcp",
     version: MCP_VERSION,
   },
   {
@@ -55,6 +55,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("[ax-buying-oracles-mcp] Fatal startup error:", error);
+  console.error("[specverify-mcp] Fatal startup error:", error);
   process.exit(1);
 });
