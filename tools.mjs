@@ -328,7 +328,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: "list_str_markets",
     description:
-      "Query 45 primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
+      "Query 45+ primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
       "Zero auth required. Filter by state, region, jurisdiction_type (incorporated_city, mcd_town, or unincorporated_county), " +
       "investor_legal (non-owner-occupied legality), permit transferability, max lodging/TOT tax, and optional field projection. " +
       "Municipal ordinance data only—does not verify private HOA/CC&R restrictions or constitute legal advice.",

@@ -81,7 +81,7 @@
         {
           "name": "list_str_markets",
           "source": "https://strpermitindex.com",
-          "summary": "Filter 45 primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
+          "summary": "Filter 45+ primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
         },
         {
           "name": "get_str_jurisdiction",
