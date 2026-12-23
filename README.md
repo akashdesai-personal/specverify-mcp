@@ -7,12 +7,13 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 - **[STR Permit Index](https://strpermitindex.com)** — 83 primary-source verified US short-term rental jurisdictions (plus 38 head-to-head `/vs/` boundary comparisons) with `.gov` ordinance citations, permit caps, waitlists, transferability, TOT taxes, official waitlist/zoning map link-outs, and live US Census TIGER/Line boundary resolution.
 - **[SpecVerify FIPS](https://fips.specverify.dev)** — 27 primary-source-verified enterprise SaaS, Cloud, and AI vendors audited for FedRAMP authorization, NIST CMVP FIPS 140-3 (post-Sept 21, 2026 FIPS 140-2 sunset risk), GovRAMP, and HIPAA BAA minimum tiers, plus searchable access to all 652 official FedRAMP Marketplace products.
 - **[SpecVerify Codes](https://codes.specverify.dev)** — 25 major US cities/counties plus all 50 US state + DC building code baselines (IBC, IRC, IECC, NEC), AHJ portals, NREL SolarAPP+ eligibility, late-2026/Jan-2027 transition cutoffs, and local amendment traps.
+- **[CA ADU Permit Index](https://adu.specverify.dev)** — 42 primary-source verified California cities and unincorporated counties audited against active Gov. Code §§ 66310–66342 (SB 1211, AB 2533, AB 1033 separate-sale opt-ins, AB 1332 preapproved plans, Coastal/WUI overlays) with live US Census TIGER/Line boundary verification.
 
-**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, `https://strpermitindex.com/api/v1/{query,check,compare,resolve-address}`, `https://fips.specverify.dev/{api/v1/solve,api/v1/compare,fedramp}`, and `https://codes.specverify.dev/{api/v1/solve,api/v1/compare,city/:slug}`).
+**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, `https://strpermitindex.com/api/v1/{query,check,compare,resolve-address}`, `https://fips.specverify.dev/{api/v1/solve,api/v1/compare,api/v1/diff,fedramp}`, `https://codes.specverify.dev/{api/v1/solve,api/v1/compare,api/v1/address,city/:slug}`, and `https://adu.specverify.dev/api/v1/{query,check,resolve-address,compare}`).
 
 ---
 
-## Exposed Tools (18 Tools Across 5 Domains)
+## Exposed Tools (24 Tools Across 6 Domains)
 
 | Tool | Live Data Source | Purpose |
 | :--- | :--- | :--- |
@@ -31,9 +32,15 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 | `fips_solve_requirements` | [fips.specverify.dev](https://fips.specverify.dev) | Single-round-trip compliance solver (`GET /api/v1/solve`) across 27 enterprise vendors for FedRAMP, FIPS 140-3, GovRAMP, and HIPAA BAA tiers with `disqualified_with_reason`. |
 | `fips_compare_vendors` | [fips.specverify.dev](https://fips.specverify.dev) | Side-by-side delta comparison (`POST /api/v1/compare`) for 2 to 5 enterprise SaaS/Cloud/AI vendor slugs. |
 | `fips_search_fedramp` | [fips.specverify.dev](https://fips.specverify.dev) | Search all 652 official FedRAMP Marketplace products (`GET /fedramp` with `Accept: application/json`) by CSP/CSO/ID, status, impact level, and service model. |
+| `fips_get_changelog` | [fips.specverify.dev](https://fips.specverify.dev) | Nightly FedRAMP Marketplace diff ledger (`GET /api/v1/diff`). |
 | `codes_solve_project` | [codes.specverify.dev](https://codes.specverify.dev) | Single-round-trip US building code & AHJ solver (`GET /api/v1/solve`) returning active IBC/IRC/IECC/NEC editions, SolarAPP+ eligibility, and local amendment traps. |
 | `codes_lookup_city` | [codes.specverify.dev](https://codes.specverify.dev) | Look up the complete verified building code profile (`GET /city/:slug` with `Accept: application/json`) for one of 25 major US cities/counties. |
 | `codes_compare_cities` | [codes.specverify.dev](https://codes.specverify.dev) | Batch-compare 2 to 5 major US city/county building code jurisdictions (`POST /api/v1/compare`) with delta-only rows. |
+| `codes_lookup_address` | [codes.specverify.dev](https://codes.specverify.dev) | Resolve any US street address across 30,467+ FEMA BCAT jurisdictions (`GET /api/v1/address`) with Ed25519 attestation. |
+| `adu_query_jurisdictions` | [adu.specverify.dev](https://adu.specverify.dev) | Filter 42 verified California ADU cities and counties (`GET /api/v1/query`) by county, region, AB 1033 separate-sale opt-in, Coastal Zone, and AB 1332 preapproved plans. |
+| `adu_check_verdict` | [adu.specverify.dev](https://adu.specverify.dev) | Single-call California ADU Atomic Verdict (`GET /api/v1/check?format=compact`) by slug, fuzzy city, or address with deal-killers, max sq ft/height, and Gov. Code §§ 66310–66342 rules. |
+| `adu_resolve_address` | [adu.specverify.dev](https://adu.specverify.dev) | Resolve a California street address or lat/lon via US Census TIGER/Line (`GET /api/v1/resolve-address`) to distinguish incorporated cities from unincorporated counties. |
+| `adu_compare_jurisdictions` | [adu.specverify.dev](https://adu.specverify.dev) | Batch-compare 2 to 5 California ADU jurisdictions side-by-side (`POST /api/v1/compare`) on max sq ft, height, AB 1033, deal-killers, and permit fees. |
 
 ---
 
@@ -133,5 +140,6 @@ npm run typecheck && npm test
 - **STR Permit Index:** [https://strpermitindex.com](https://strpermitindex.com) · [llms.txt](https://strpermitindex.com/llms.txt) · [OpenAPI 3.1](https://strpermitindex.com/openapi.json) · [Live JSON API](https://strpermitindex.com/api/v1/query)
 - **SpecVerify FIPS:** [https://fips.specverify.dev](https://fips.specverify.dev) · [llms.txt](https://fips.specverify.dev/llms.txt) · [OpenAPI 3.1](https://fips.specverify.dev/openapi.json) · [Live JSON API](https://fips.specverify.dev/api/v1/solve) · [Remote MCP](https://fips.specverify.dev/mcp)
 - **SpecVerify Codes:** [https://codes.specverify.dev](https://codes.specverify.dev) · [llms.txt](https://codes.specverify.dev/llms.txt) · [OpenAPI 3.1](https://codes.specverify.dev/openapi.json) · [Live JSON API](https://codes.specverify.dev/api/v1/solve) · [Remote MCP](https://codes.specverify.dev/mcp)
+- **CA ADU Permit Index:** [https://adu.specverify.dev](https://adu.specverify.dev) · [llms.txt](https://adu.specverify.dev/llms.txt) · [OpenAPI 3.1](https://adu.specverify.dev/openapi.json) · [Live JSON API](https://adu.specverify.dev/api/v1/query) · [Remote MCP](https://adu.specverify.dev/mcp)
 
 Published by **SpecVerify Media** · MIT License.

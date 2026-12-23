@@ -5,6 +5,7 @@ export const WFH_API_BASE = "https://stipendfit.com";
 export const STR_API_BASE = "https://strpermitindex.com";
 export const FIPS_API_BASE = "https://fips.specverify.dev";
 export const CODES_API_BASE = "https://codes.specverify.dev";
+export const ADU_API_BASE = "https://adu.specverify.dev";
 
 const PKG = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8")
@@ -14,6 +15,8 @@ export const USER_AGENT = `specverify-mcp/${MCP_VERSION} (+https://github.com/ak
 
 const STR_LEGAL_DISCLAIMER =
   "Municipal ordinance data only—does not verify private HOA/CC&R restrictions and does not constitute legal advice. Verify with local planning departments before closing.";
+const ADU_LEGAL_DISCLAIMER =
+  "Independent research aggregating California Gov. Code §§ 66310–66342 and municipal ADU codes—not legal, architectural, contracting, or lending advice. Confirm parcel-specific zoning, HOA CC&Rs, easements, and coastal/WUI overlays with your local planning department.";
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -948,6 +951,187 @@ export const TOOL_DEFINITIONS = [
         },
       },
       required: ["address"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "adu_query_jurisdictions",
+    description:
+      "Filter and project 42 primary-source verified California ADU jurisdictions from CA ADU Permit Index " +
+      "(GET https://adu.specverify.dev/api/v1/query). Zero auth required. Filter by county, region, jurisdiction_type " +
+      "(incorporated_city, mcd_town, unincorporated_county), AB 1033 separate-sale opt-in (ab1033), Coastal Zone overlay (coastal), " +
+      "AB 1332 preapproved plans (preapproved), keyword q, sort, limit, and bounded projection fields.",
+    annotations: {
+      title: "Query California ADU Jurisdictions (Gov. Code §§ 66310–66342 & AB 1033)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        county: {
+          type: "string",
+          description: "Filter by California county (e.g. 'Santa Clara', 'San Mateo', 'Los Angeles').",
+        },
+        region: {
+          type: "string",
+          description: "Filter by California region (e.g. 'Bay Area', 'SoCal', 'San Diego', 'Central Coast').",
+        },
+        jurisdiction_type: {
+          type: "string",
+          enum: ["incorporated_city", "mcd_town", "unincorporated_county"],
+          description: "Filter by governing authority type.",
+        },
+        ab1033: {
+          type: "boolean",
+          description: "Filter by AB 1033 separate condo-sale opt-in status.",
+        },
+        coastal: {
+          type: "boolean",
+          description: "Filter by California Coastal Commission / LCP overlay presence.",
+        },
+        preapproved: {
+          type: "boolean",
+          description: "Filter by AB 1332 pre-approved ADU plan catalog availability.",
+        },
+        q: {
+          type: "string",
+          description: "Optional free-text search across jurisdiction name, county, and ordinance notes.",
+        },
+        fields: {
+          type: "string",
+          description: "Optional comma-separated public projection fields for token-lean responses.",
+        },
+        sort: {
+          type: "string",
+          enum: ["name_asc", "county_asc", "sqft_desc", "sqft_asc", "height_desc"],
+          description: "Sort order for matching jurisdictions.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Maximum number of jurisdictions to return (1–100).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "adu_check_verdict",
+    description:
+      "Compute a single-round-trip California ADU Atomic Verdict from CA ADU Permit Index " +
+      "(GET https://adu.specverify.dev/api/v1/check?format=compact). Zero auth required. Pass exact jurisdiction slug, " +
+      "fuzzy city name, or full California street address (or lat/lon) to get verdict, deal_killers, detached max sq ft & height, " +
+      "AB 1033 separate-sale opt-in, Gov. Code §§ 66310–66342 statutory baseline, and official planning links.",
+    annotations: {
+      title: "Check California ADU Atomic Verdict & Deal-Killers",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: {
+          type: "string",
+          description: "Exact California jurisdiction slug (e.g. 'san-jose-ca', 'palo-alto-ca', 'unincorporated-san-mateo-county-ca').",
+        },
+        city: {
+          type: "string",
+          description: "Fuzzy California city name (e.g. 'Palo Alto', 'San Jose').",
+        },
+        address: {
+          type: "string",
+          description: "Full California street address resolved via US Census TIGER/Line boundary lookup.",
+        },
+        lat: {
+          type: "number",
+          minimum: 32,
+          maximum: 43,
+          description: "Optional WGS84 latitude (must be paired with lon).",
+        },
+        lon: {
+          type: "number",
+          minimum: -125,
+          maximum: -114,
+          description: "Optional WGS84 longitude (must be paired with lat).",
+        },
+        format: {
+          type: "string",
+          enum: ["compact", "full"],
+          default: "compact",
+          description: "Payload verbosity (defaults to 'compact' for token efficiency).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "adu_resolve_address",
+    description:
+      "Resolve a California street address or WGS84 coordinates (lat, lon) via US Census Geocoder " +
+      "(GET https://adu.specverify.dev/api/v1/resolve-address). Zero auth required. Catches unincorporated postal-city traps " +
+      "(e.g. West Menlo Park 94025 -> Unincorporated San Mateo County, North Fair Oaks, Castro Valley, Los Gatos 95033) " +
+      "and returns the governing California ADU jurisdiction and ordinance rules.",
+    annotations: {
+      title: "Resolve California Address to Governing ADU Jurisdiction",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        address: {
+          type: "string",
+          description: "Full California street address (e.g. '2111 Avy Ave, Menlo Park, CA 94025').",
+        },
+        lat: {
+          type: "number",
+          minimum: 32,
+          maximum: 43,
+          description: "Optional WGS84 latitude (must be paired with lon).",
+        },
+        lon: {
+          type: "number",
+          minimum: -125,
+          maximum: -114,
+          description: "Optional WGS84 longitude (must be paired with lat).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "adu_compare_jurisdictions",
+    description:
+      "Batch-compare 2 to 5 California ADU jurisdictions side-by-side via CA ADU Permit Index " +
+      "(POST https://adu.specverify.dev/api/v1/compare). Zero auth required. Returns detached max sq ft, height limits, " +
+      "AB 1033 separate-sale opt-in, coastal/WUI deal-killers, and permit fee ranges in a single call.",
+    annotations: {
+      title: "Batch-Compare 2–5 California ADU Jurisdictions",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slugs: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description: "2 to 5 distinct California jurisdiction slugs (e.g. ['san-jose-ca', 'palo-alto-ca', 'oakland-ca']).",
+        },
+      },
+      required: ["slugs"],
       additionalProperties: false,
     },
   },
@@ -1924,6 +2108,154 @@ async function handleCodesLookupAddress(args = {}, fetchImpl) {
   };
 }
 
+const ADU_JURISDICTION_TYPES = new Set([
+  "incorporated_city",
+  "mcd_town",
+  "unincorporated_county",
+]);
+const ADU_SORT_OPTIONS = new Set([
+  "name_asc",
+  "county_asc",
+  "sqft_desc",
+  "sqft_asc",
+  "height_desc",
+]);
+
+async function handleAduQueryJurisdictions(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  for (const key of ["county", "region", "q", "fields"]) {
+    if (typeof args[key] === "string" && args[key].trim()) {
+      params.set(key, args[key].trim());
+    }
+  }
+  if (typeof args.jurisdiction_type === "string" && args.jurisdiction_type.trim()) {
+    const jt = args.jurisdiction_type.trim();
+    if (!ADU_JURISDICTION_TYPES.has(jt)) {
+      throw new Error(
+        `Invalid 'jurisdiction_type' '${jt}'. Must be one of: ${Array.from(ADU_JURISDICTION_TYPES).join(", ")}.`
+      );
+    }
+    params.set("jurisdiction_type", jt);
+  }
+  for (const boolKey of ["ab1033", "coastal", "preapproved"]) {
+    if (typeof args[boolKey] === "boolean") {
+      params.set(boolKey, args[boolKey] ? "true" : "false");
+    }
+  }
+  if (typeof args.sort === "string" && args.sort.trim()) {
+    const sort = args.sort.trim();
+    if (!ADU_SORT_OPTIONS.has(sort)) {
+      throw new Error(
+        `Invalid 'sort' '${sort}'. Must be one of: ${Array.from(ADU_SORT_OPTIONS).join(", ")}.`
+      );
+    }
+    params.set("sort", sort);
+  }
+  if (Number.isInteger(args.limit)) {
+    const clamped = Math.min(100, Math.max(1, args.limit));
+    params.set("limit", String(clamped));
+  }
+
+  const qs = params.toString();
+  const queryUrl = `${ADU_API_BASE}/api/v1/query${qs ? `?${qs}` : ""}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "adu_query_jurisdictions");
+  return {
+    source: "CA ADU Permit Index (primary-source California Gov. Code §§ 66310–66342 ordinances)",
+    canonical_site: ADU_API_BASE,
+    query_url: queryUrl,
+    disclaimer: data.disclaimer ?? ADU_LEGAL_DISCLAIMER,
+    ...data,
+  };
+}
+
+async function handleAduCheckVerdict(args = {}, fetchImpl) {
+  const slug = typeof args.slug === "string" ? args.slug.trim() : "";
+  const city = typeof args.city === "string" ? args.city.trim() : "";
+  const address = typeof args.address === "string" ? args.address.trim() : "";
+  const hasLat = typeof args.lat === "number" && Number.isFinite(args.lat);
+  const hasLon = typeof args.lon === "number" && Number.isFinite(args.lon);
+
+  if (hasLat !== hasLon) {
+    throw new Error("Both 'lat' and 'lon' must be provided together.");
+  }
+  if (!slug && !city && !address && !(hasLat && hasLon)) {
+    throw new Error(
+      "Provide at least one locator: 'slug' (e.g. 'san-jose-ca'), 'city' (e.g. 'Palo Alto'), 'address', or both 'lat' and 'lon'."
+    );
+  }
+
+  const params = new URLSearchParams();
+  if (slug) {
+    params.set("slug", validateStrSlug(slug, "slug"));
+  }
+  if (city) params.set("city", city);
+  if (address) params.set("address", address);
+  if (hasLat && hasLon) {
+    params.set("lat", String(args.lat));
+    params.set("lon", String(args.lon));
+  }
+  const format =
+    typeof args.format === "string" && (args.format === "compact" || args.format === "full")
+      ? args.format
+      : "compact";
+  params.set("format", format);
+
+  const queryUrl = `${ADU_API_BASE}/api/v1/check?${params.toString()}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "adu_check_verdict");
+  return {
+    source: "CA ADU Permit Index (single-call California ADU Atomic Verdict)",
+    canonical_site: ADU_API_BASE,
+    query_url: queryUrl,
+    disclaimer: data.disclaimer ?? ADU_LEGAL_DISCLAIMER,
+    ...data,
+  };
+}
+
+async function handleAduResolveAddress(args = {}, fetchImpl) {
+  const address = typeof args.address === "string" ? args.address.trim() : "";
+  const hasLat = typeof args.lat === "number" && Number.isFinite(args.lat);
+  const hasLon = typeof args.lon === "number" && Number.isFinite(args.lon);
+
+  if (hasLat !== hasLon) {
+    throw new Error("Both 'lat' and 'lon' must be provided together.");
+  }
+  if (!address && !(hasLat && hasLon)) {
+    throw new Error(
+      "Provide either 'address' (full California street address) or both 'lat' and 'lon'."
+    );
+  }
+
+  const params = new URLSearchParams();
+  if (address) params.set("address", address);
+  if (hasLat && hasLon) {
+    params.set("lat", String(args.lat));
+    params.set("lon", String(args.lon));
+  }
+
+  const queryUrl = `${ADU_API_BASE}/api/v1/resolve-address?${params.toString()}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "adu_resolve_address");
+  return {
+    source: "CA ADU Permit Index (US Census TIGER/Line California ADU boundary resolver)",
+    canonical_site: ADU_API_BASE,
+    query_url: queryUrl,
+    disclaimer: data.disclaimer ?? ADU_LEGAL_DISCLAIMER,
+    ...data,
+  };
+}
+
+async function handleAduCompareJurisdictions(args = {}, fetchImpl) {
+  const slugs = validateDistinctSlugList(args.slugs, "slugs", 2, 5);
+  const queryUrl = `${ADU_API_BASE}/api/v1/compare`;
+  const data = await postJson(queryUrl, { slugs }, fetchImpl, "adu_compare_jurisdictions");
+  return {
+    source: "CA ADU Permit Index (batch California ADU jurisdiction comparison)",
+    canonical_site: ADU_API_BASE,
+    query_url: queryUrl,
+    disclaimer: data.disclaimer ?? ADU_LEGAL_DISCLAIMER,
+    ...data,
+  };
+}
+
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
   switch (name) {
     case "query_water_filters":
@@ -1966,6 +2298,14 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleCodesCompareCities(args, fetchImpl);
     case "codes_lookup_address":
       return handleCodesLookupAddress(args, fetchImpl);
+    case "adu_query_jurisdictions":
+      return handleAduQueryJurisdictions(args, fetchImpl);
+    case "adu_check_verdict":
+      return handleAduCheckVerdict(args, fetchImpl);
+    case "adu_resolve_address":
+      return handleAduResolveAddress(args, fetchImpl);
+    case "adu_compare_jurisdictions":
+      return handleAduCompareJurisdictions(args, fetchImpl);
     default:
       throw new Error(
         `Unknown tool '${name}'. Available tools: ${TOOL_DEFINITIONS.map((t) => t.name).join(", ")}`

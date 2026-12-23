@@ -1,8 +1,8 @@
 {
   "name": "specverify-mcp",
   "mcpName": "io.github.akashdesai-personal/specverify-mcp",
-  "version": "1.3.0",
-  "description": "Zero-auth MCP server for SpecVerify Oracles — live NSF/WQA/IAPMO water filter certifications & 3-year OEM TCO (watercertindex.com), BIFMA G1 WFH ergonomic stipend bundles (stipendfit.com), and US short-term rental permit ordinances & Census boundary verification (strpermitindex.com).",
+  "version": "1.4.0",
+  "description": "Zero-auth MCP server for SpecVerify Oracles — NSF water filters (watercertindex.com), BIFMA WFH bundles (stipendfit.com), US STR permits (strpermitindex.com), FedRAMP/FIPS 140-3 (fips.specverify.dev), US building codes (codes.specverify.dev), and CA ADU ordinances (adu.specverify.dev).",
   "type": "module",
   "main": "./index.mjs",
   "bin": {
@@ -38,7 +38,11 @@
     "strpermitindex",
     "short-term-rental",
     "airbnb-regulations",
-    "municipal-ordinances"
+    "municipal-ordinances",
+    "california-adu",
+    "adu-permits",
+    "ab-1033",
+    "gov-code-66310"
   ],
   "author": "SpecVerify Media",
   "license": "MIT",

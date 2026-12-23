@@ -8,6 +8,7 @@ import { MCP_VERSION, TOOL_DEFINITIONS, USER_AGENT, executeTool } from "./tools.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverPath = path.join(__dirname, "index.mjs");
+const MOCK_ONLY = process.argv.includes("--mock");
 
 function parseToolResult(result) {
   assert.notEqual(result.isError, true, `Tool returned error: ${JSON.stringify(result)}`);
@@ -163,6 +164,44 @@ async function runHeaderAttributionUnitTests() {
       expectedMethod: "GET",
       expectedUrl: "https://codes.specverify.dev/api/v1/address?q=150+N+Capitol+Blvd%2C+Boise%2C+ID+83702&project=residential_solar",
       mockBody: { resolution_tier: "fema_bcat_jurisdiction" },
+    },
+    {
+      name: "adu_query_jurisdictions",
+      args: { county: "Santa Clara", ab1033: true, limit: 5 },
+      expectedMethod: "GET",
+      expectedUrl: "https://adu.specverify.dev/api/v1/query?county=Santa+Clara&ab1033=true&limit=5",
+      mockBody: { total_matched: 1, returned: 1, items: [] },
+    },
+    {
+      name: "adu_check_verdict",
+      args: { slug: "san-jose-ca" },
+      expectedMethod: "GET",
+      expectedUrl: "https://adu.specverify.dev/api/v1/check?slug=san-jose-ca&format=compact",
+      mockBody: {
+        slug: "san-jose-ca",
+        verdict: "ministerial_allowed",
+        ab1033_separate_sale_opted_in: true,
+        deal_killers: [],
+      },
+    },
+    {
+      name: "adu_resolve_address",
+      args: { address: "2111 Avy Ave, Menlo Park, CA 94025" },
+      expectedMethod: "GET",
+      expectedUrl:
+        "https://adu.specverify.dev/api/v1/resolve-address?address=2111+Avy+Ave%2C+Menlo+Park%2C+CA+94025",
+      mockBody: {
+        matched: true,
+        jurisdiction: { slug: "unincorporated-san-mateo-county-ca" },
+      },
+    },
+    {
+      name: "adu_compare_jurisdictions",
+      args: { slugs: ["san-jose-ca", "palo-alto-ca", "oakland-ca"] },
+      expectedMethod: "POST",
+      expectedUrl: "https://adu.specverify.dev/api/v1/compare",
+      expectedBody: JSON.stringify({ slugs: ["san-jose-ca", "palo-alto-ca", "oakland-ca"] }),
+      mockBody: { compared: 3, comparison: [] },
     },
   ];
 
@@ -321,7 +360,31 @@ async function runHeaderAttributionUnitTests() {
     () => executeTool("codes_compare_cities", { cities: ["austin", "austin"] }, { fetchImpl: addrFetch }),
     /distinct/i
   );
-  console.log("PASS [3/22] unit/validation -> check_str_verdict, batch_compare, fips, and codes input validation verified");
+  await assert.rejects(
+    () => executeTool("adu_check_verdict", {}, { fetchImpl: addrFetch }),
+    /locator/i
+  );
+  await assert.rejects(
+    () => executeTool("adu_check_verdict", { lat: 37.33 }, { fetchImpl: addrFetch }),
+    /lat.*lon/i
+  );
+  await assert.rejects(
+    () => executeTool("adu_resolve_address", {}, { fetchImpl: addrFetch }),
+    /address.*lat/i
+  );
+  await assert.rejects(
+    () => executeTool("adu_compare_jurisdictions", { slugs: ["san-jose-ca"] }, { fetchImpl: addrFetch }),
+    /2 to 5/i
+  );
+  await assert.rejects(
+    () => executeTool("adu_compare_jurisdictions", { slugs: ["san-jose-ca", "san-jose-ca"] }, { fetchImpl: addrFetch }),
+    /distinct/i
+  );
+  await assert.rejects(
+    () => executeTool("adu_query_jurisdictions", { jurisdiction_type: "invalid_type" }, { fetchImpl: addrFetch }),
+    /jurisdiction_type/i
+  );
+  console.log("PASS [3/28] unit/validation -> check_str_verdict, batch_compare, fips, codes, and adu input validation verified");
 }
 
 function runRegistryMetadataTests() {
@@ -340,7 +403,14 @@ function runRegistryMetadataTests() {
   assert.equal(serverJson.packages?.[0]?.version, pkg.version);
   assert.equal(serverJson.packages?.[0]?.transport?.type, "stdio");
 
-  const metaTools = serverJson._meta?.["io.modelcontextprotocol.registry/publisher-provided"]?.tools ?? [];
+  const publisherMeta = serverJson._meta?.["io.modelcontextprotocol.registry/publisher-provided"] ?? {};
+  const publisherMetaBytes = Buffer.byteLength(JSON.stringify(publisherMeta), "utf8");
+  assert.ok(
+    publisherMetaBytes < 4096,
+    `server.json publisher-provided _meta must stay under 4096 bytes (got ${publisherMetaBytes})`
+  );
+
+  const metaTools = publisherMeta.tools ?? [];
   assert.deepEqual(
     metaTools.map((t) => t.name).sort(),
     TOOL_DEFINITIONS.map((t) => t.name).sort(),
@@ -350,13 +420,17 @@ function runRegistryMetadataTests() {
   assert.ok(smitheryYaml.includes("specverify-mcp"), "smithery.yaml must invoke specverify-mcp");
 
   console.log(
-    `PASS [4/22] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
+    `PASS [4/28] unit/registry -> server.json (${serverJson.description.length} chars, _meta=${publisherMetaBytes}B < 4096B), package.json, and smithery.yaml aligned`
   );
 }
 
 async function runTests() {
   await runHeaderAttributionUnitTests();
   runRegistryMetadataTests();
+  if (MOCK_ONLY) {
+    console.log("\nALL OFFLINE (--mock) MCP UNIT & REGISTRY TESTS PASSED (0 errors).");
+    return;
+  }
 
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -372,10 +446,14 @@ async function runTests() {
   await client.connect(transport);
 
   try {
-    // 1. Verify tools/list returns all 20 expected tools with AX-SEO descriptions
+    // 1. Verify tools/list returns all 24 expected tools with AX-SEO descriptions
     const listed = await client.listTools();
     const names = listed.tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
+      "adu_check_verdict",
+      "adu_compare_jurisdictions",
+      "adu_query_jurisdictions",
+      "adu_resolve_address",
       "batch_compare_str_markets",
       "check_ergonomic_fit",
       "check_str_verdict",
@@ -749,10 +827,64 @@ async function runTests() {
     assert.equal(addrCodeRes.resolution_tier, "fema_bcat_jurisdiction");
     assert.ok(addrCodeRes.attestation?.verify_url, "Expected Ed25519 attestation verify_url");
     console.log(
-      `PASS [24/24] codes_lookup_address -> Boise, ID (${addrCodeRes.resolution_tier}, signed=${addrCodeRes.attestation.alg})`
+      `PASS [24/28] codes_lookup_address -> Boise, ID (${addrCodeRes.resolution_tier}, signed=${addrCodeRes.attestation.alg})`
     );
 
-    console.log("\nALL 24 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
+    // 21. Live call: adu_query_jurisdictions
+    const aduQueryRes = parseToolResult(
+      await client.callTool({
+        name: "adu_query_jurisdictions",
+        arguments: { ab1033: true, limit: 10 },
+      })
+    );
+    assert.equal(aduQueryRes.canonical_site, "https://adu.specverify.dev");
+    assert.ok(aduQueryRes.total_matched >= 1, "Expected AB 1033 opted-in CA ADU jurisdictions");
+    console.log(
+      `PASS [25/28] adu_query_jurisdictions -> ${aduQueryRes.total_matched} AB 1033 opted-in jurisdictions`
+    );
+
+    // 22. Live call: adu_check_verdict (San Jose AB 1033 opt-in)
+    const aduCheckRes = parseToolResult(
+      await client.callTool({
+        name: "adu_check_verdict",
+        arguments: { slug: "san-jose-ca", format: "compact" },
+      })
+    );
+    assert.equal(aduCheckRes.canonical_site, "https://adu.specverify.dev");
+    assert.equal(aduCheckRes.slug, "san-jose-ca");
+    assert.equal(aduCheckRes.ab1033_separate_sale_opted_in, true);
+    console.log(
+      `PASS [26/28] adu_check_verdict -> san-jose-ca (verdict=${aduCheckRes.verdict}, ab1033=${aduCheckRes.ab1033_separate_sale_opted_in})`
+    );
+
+    // 23. Live call: adu_resolve_address (Menlo Park 94025 unincorporated trap)
+    const aduAddrRes = parseToolResult(
+      await client.callTool({
+        name: "adu_resolve_address",
+        arguments: { address: "2111 Avy Ave, Menlo Park, CA 94025" },
+      })
+    );
+    assert.equal(aduAddrRes.canonical_site, "https://adu.specverify.dev");
+    assert.equal(aduAddrRes.matched, true);
+    assert.equal(aduAddrRes.jurisdiction?.slug, "unincorporated-san-mateo-county-ca");
+    console.log(
+      `PASS [27/28] adu_resolve_address -> 2111 Avy Ave resolved to ${aduAddrRes.jurisdiction?.slug}`
+    );
+
+    // 24. Live call: adu_compare_jurisdictions
+    const aduCmpRes = parseToolResult(
+      await client.callTool({
+        name: "adu_compare_jurisdictions",
+        arguments: { slugs: ["san-jose-ca", "palo-alto-ca", "oakland-ca"] },
+      })
+    );
+    assert.equal(aduCmpRes.canonical_site, "https://adu.specverify.dev");
+    assert.equal(aduCmpRes.compared ?? aduCmpRes.comparison?.length, 3);
+    console.log(
+      `PASS [28/28] adu_compare_jurisdictions -> compared 3 CA ADU jurisdictions`
+    );
+
+    console.log("\nALL 28 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }
