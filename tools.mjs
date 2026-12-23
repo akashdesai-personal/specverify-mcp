@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 export const WATER_API_BASE = "https://watercertindex.com";
 export const WFH_API_BASE = "https://stipendfit.com";
 export const STR_API_BASE = "https://strpermitindex.com";
+export const FIPS_API_BASE = "https://fips.specverify.dev";
+export const CODES_API_BASE = "https://codes.specverify.dev";
 
 const PKG = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8")
@@ -664,6 +666,288 @@ export const TOOL_DEFINITIONS = [
         },
       },
       required: ["slugs"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "fips_solve_requirements",
+    description:
+      "Single-round-trip deterministic enterprise SaaS/Cloud/AI compliance solver backed by SpecVerify FIPS (https://fips.specverify.dev/api/v1/solve). " +
+      "Zero auth required. Evaluates 27 primary-source-verified vendors (AWS, Azure, GCP, OpenAI, Anthropic, GitLab, Datadog, Okta, Supabase, Vercel, etc.) " +
+      "across FedRAMP authorization, NIST CMVP FIPS 140-3 (post-Sept-21-2026 FIPS 140-2 sunset risk), GovRAMP, and HIPAA BAA minimum tiers, " +
+      "returning both matching vendors and disqualified_with_reason.",
+    annotations: {
+      title: "Solve Enterprise SaaS FedRAMP, FIPS 140-3, GovRAMP & HIPAA Requirements",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        fedramp: {
+          type: "string",
+          enum: ["any", "required", "high", "moderate", "20x", "none"],
+          description: "Required FedRAMP authorization level (e.g. 'high', 'moderate', '20x', 'required').",
+        },
+        fips: {
+          type: "string",
+          enum: ["any", "validated", "govcloud_ok", "no_sunset_risk"],
+          description: "Required NIST CMVP FIPS 140-3 validation posture (post-Sept 21, 2026 FIPS 140-2 sunset).",
+        },
+        hipaa: {
+          type: "string",
+          enum: ["any", "required", "no_baa"],
+          description: "Filter by HIPAA Business Associate Agreement (BAA) availability.",
+        },
+        govramp: {
+          type: "string",
+          enum: ["any", "required"],
+          description: "Require verified GovRAMP (formerly StateRAMP) authorization (excludes marketing-only member claims).",
+        },
+        category: {
+          type: "string",
+          description: "Optional vendor category filter (e.g. 'Cloud', 'AI', 'DevOps', 'Observability').",
+        },
+        q: {
+          type: "string",
+          description: "Optional free-text search across vendor names, categories, and compliance traps.",
+        },
+        format: {
+          type: "string",
+          enum: ["full", "compact"],
+          description: "Response verbosity ('compact' saves tokens).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "fips_compare_vendors",
+    description:
+      "Compare 2 to 5 enterprise SaaS/Cloud/AI vendor slugs side-by-side via SpecVerify FIPS (POST https://fips.specverify.dev/api/v1/compare). " +
+      "Zero auth required. Returns delta-only compliance rows across FedRAMP impact/GovCloud isolation, FIPS 140-3 CMVP status, " +
+      "post-Sept-21-2026 FIPS 140-2 sunset risk, GovRAMP authorization, and HIPAA BAA minimum tiers with source URLs.",
+    annotations: {
+      title: "Compare 2-5 Enterprise Vendors (FedRAMP/FIPS/GovRAMP/HIPAA Delta)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        vendors: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description: "2 to 5 distinct vendor slugs to compare (e.g. ['aws', 'azure', 'gcp']).",
+        },
+      },
+      required: ["vendors"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "fips_search_fedramp",
+    description:
+      "Search all 652 official FedRAMP Marketplace products (normalized from official GitHub Marketplace data.json) via SpecVerify FIPS " +
+      "(GET https://fips.specverify.dev/fedramp with Accept: application/json). Zero auth required. Filter by CSP/CSO/ID query, " +
+      "authorization status, impact level (High, Moderate, Low, LI-SaaS, 20x Moderate), and service model (SaaS, PaaS, IaaS).",
+    annotations: {
+      title: "Search 652 Official FedRAMP Marketplace Products",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: {
+          type: "string",
+          description: "Optional CSP, CSO, deployment model, or FedRAMP ID search term (e.g. 'openai', 'FR2533155773').",
+        },
+        status: {
+          type: "string",
+          description: "Optional authorization status filter (e.g. 'FedRAMP Authorized', 'FedRAMP Ready', 'In Process').",
+        },
+        impact: {
+          type: "string",
+          description: "Optional impact level filter (e.g. 'High', 'Moderate', 'Low', 'LI-SaaS', '20x Moderate').",
+        },
+        model: {
+          type: "string",
+          description: "Optional service model filter (e.g. 'SaaS', 'PaaS', 'IaaS').",
+        },
+        page: {
+          type: "integer",
+          minimum: 1,
+          default: 1,
+          description: "Result page number (50 products per upstream page, default 1).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          default: 20,
+          description: "Maximum number of products to return from the fetched page (1-50, default 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "codes_solve_project",
+    description:
+      "Single-round-trip deterministic US building code & AHJ solver backed by SpecVerify Codes (https://codes.specverify.dev/api/v1/solve). " +
+      "Zero auth required. Evaluates active IBC, IRC, IECC/ASHRAE 90.1, and NEC editions, NREL SolarAPP+ instant-permit eligibility, " +
+      "hard-gate disqualifiers (disqualified_with_reason), late-2026/Jan-2027 code transitions, and local amendment traps for 25 major cities and all 50 states + DC.",
+    annotations: {
+      title: "Solve US Building Code Editions, SolarAPP+ & AHJ Traps",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        city: {
+          type: "string",
+          description: "City slug or alias (e.g. 'san-francisco', 'miami-dade', 'chicago', 'nyc'). Optional if 'state' is provided.",
+        },
+        state: {
+          type: "string",
+          description: "Two-letter US state abbreviation (e.g. 'CA', 'TX', 'FL', 'DC'). Used when 'city' is omitted.",
+        },
+        project_type: {
+          type: "string",
+          enum: ["residential_solar", "commercial_ti", "adu", "ev_charger", "heat_pump"],
+          description: "Project scope to evaluate.",
+        },
+        format: {
+          type: "string",
+          enum: ["full", "compact"],
+          description: "Response verbosity ('compact' saves tokens).",
+        },
+      },
+      required: ["project_type"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "codes_lookup_city",
+    description:
+      "Look up the complete verified building code profile for one of 25 major US cities/counties via SpecVerify Codes " +
+      "(GET https://codes.specverify.dev/city/<slug> with Accept: application/json). Zero auth required. Returns IBC/IRC/IECC/NEC editions, " +
+      "AHJ name and portal URL, SolarAPP+ adoption status, late-2026/Jan-2027 transition cutoffs, key local amendments, and primary source URLs.",
+    annotations: {
+      title: "Look Up Verified US City Building Codes & AHJ Profile",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        city: {
+          type: "string",
+          description: "City slug or alias (e.g. 'san-francisco', 'miami-dade', 'austin', 'seattle', 'nyc').",
+        },
+      },
+      required: ["city"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "codes_compare_cities",
+    description:
+      "Batch-compare 2 to 5 major US city/county building code jurisdictions side-by-side via SpecVerify Codes " +
+      "(POST https://codes.specverify.dev/api/v1/compare). Zero auth required. Returns delta-only rows highlighting differences " +
+      "across IBC/IRC/IECC/NEC editions, SolarAPP+ adoption, AHJs, and imminent 2026/2027 code transitions.",
+    annotations: {
+      title: "Compare 2-5 US Cities' Building Codes Side by Side",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        cities: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description: "2 to 5 distinct city slugs to compare (e.g. ['san-francisco', 'miami-dade', 'austin']).",
+        },
+      },
+      required: ["cities"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "fips_get_changelog",
+    description:
+      "Fetch the live nightly FedRAMP Marketplace diff ledger and dataset SHA-256 history via SpecVerify FIPS " +
+      "(GET https://fips.specverify.dev/api/v1/diff). Zero auth required. Filter by optional YYYY-MM-DD 'since' date to inspect added, removed, " +
+      "or status/impact-changed FedRAMP products over time.",
+    annotations: {
+      title: "Get Nightly FedRAMP Marketplace Diff Ledger",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        since: {
+          type: "string",
+          description: "Optional ISO date filter (YYYY-MM-DD) returning diff entries on or after this date.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "codes_lookup_address",
+    description:
+      "Resolve any US street address across 30,467+ FEMA BCAT government jurisdictions, 25 curated major cities, and 51 state baselines via SpecVerify Codes " +
+      "(GET https://codes.specverify.dev/api/v1/address). Zero auth required. Uses live US Census Geocoder + FEMA BCAT ArcGIS FeatureServer to return " +
+      "adopted IBC/IRC/IECC/NEC editions, SolarAPP+ eligibility, local amendment traps, and a signed Ed25519 compliance attestation.",
+    annotations: {
+      title: "Resolve Any US Street Address to Building Codes (30,467+ Jurisdictions)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        address: {
+          type: "string",
+          description: "Full US street address (e.g. '150 N Capitol Blvd, Boise, ID 83702' or '111 NW 1st St, Miami, FL 33128').",
+        },
+        project_type: {
+          type: "string",
+          enum: ["residential_solar", "commercial_ti", "adu", "ev_charger", "heat_pump"],
+          description: "Optional project scope for tailored SolarAPP+ and amendment trap evaluation.",
+        },
+        format: {
+          type: "string",
+          enum: ["full", "compact"],
+          description: "Response verbosity ('compact' saves tokens).",
+        },
+      },
+      required: ["address"],
       additionalProperties: false,
     },
   },
@@ -1455,6 +1739,191 @@ async function handleCompareSkusDiff(args = {}, fetchImpl) {
   );
 }
 
+function validateDistinctSlugList(rawList, paramName, min = 2, max = 5) {
+  if (!Array.isArray(rawList) || rawList.length < min || rawList.length > max) {
+    throw new Error(`Parameter '${paramName}' must be an array of ${min} to ${max} slugs.`);
+  }
+  const slugs = rawList.map((raw, idx) => validateStrSlug(raw, `${paramName}[${idx}]`));
+  if (new Set(slugs).size !== slugs.length) {
+    throw new Error(`Parameter '${paramName}' must contain distinct slugs.`);
+  }
+  return slugs;
+}
+
+async function handleFipsSolveRequirements(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  for (const key of ["fedramp", "fips", "hipaa", "govramp", "category", "q", "format"]) {
+    if (typeof args[key] === "string" && args[key].trim()) {
+      params.set(key, args[key].trim());
+    }
+  }
+  const qs = params.toString();
+  const queryUrl = `${FIPS_API_BASE}/api/v1/solve${qs ? `?${qs}` : ""}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "fips_solve_requirements");
+  return {
+    source: "SpecVerify FIPS (FedRAMP, FIPS 140-3, GovRAMP & HIPAA BAA compliance solver)",
+    canonical_site: FIPS_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
+async function handleFipsCompareVendors(args = {}, fetchImpl) {
+  const vendors = validateDistinctSlugList(args.vendors, "vendors", 2, 5);
+  const queryUrl = `${FIPS_API_BASE}/api/v1/compare`;
+  const data = await postJson(queryUrl, { vendors }, fetchImpl, "fips_compare_vendors");
+  return {
+    source: "SpecVerify FIPS (side-by-side vendor compliance delta comparison)",
+    canonical_site: FIPS_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
+async function handleFipsSearchFedramp(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  for (const key of ["q", "status", "impact", "model"]) {
+    if (typeof args[key] === "string" && args[key].trim()) {
+      params.set(key, args[key].trim());
+    }
+  }
+  if (Number.isInteger(args.page) && args.page >= 1) {
+    params.set("page", String(args.page));
+  }
+  const limit = Number.isInteger(args.limit)
+    ? Math.min(50, Math.max(1, args.limit))
+    : 20;
+
+  const qs = params.toString();
+  const queryUrl = `${FIPS_API_BASE}/fedramp${qs ? `?${qs}` : ""}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "fips_search_fedramp");
+  const allResults = Array.isArray(data.results) ? data.results : [];
+  const results = allResults.slice(0, limit);
+  return {
+    source: "SpecVerify FIPS (652 official FedRAMP Marketplace products snapshot)",
+    canonical_site: FIPS_API_BASE,
+    query_url: queryUrl,
+    meta: data.meta ?? null,
+    total_matches: data.total_matches ?? results.length,
+    page: data.page ?? 1,
+    returned: results.length,
+    results,
+  };
+}
+
+const CODES_PROJECT_TYPES = new Set([
+  "residential_solar",
+  "commercial_ti",
+  "adu",
+  "ev_charger",
+  "heat_pump",
+]);
+
+async function handleCodesSolveProject(args = {}, fetchImpl) {
+  const city = typeof args.city === "string" ? args.city.trim() : "";
+  const state = typeof args.state === "string" ? args.state.trim() : "";
+  const projectType = typeof args.project_type === "string" ? args.project_type.trim() : "";
+
+  if (!CODES_PROJECT_TYPES.has(projectType)) {
+    throw new Error(
+      `Invalid 'project_type' '${projectType}'. Must be one of: ${Array.from(CODES_PROJECT_TYPES).join(", ")}.`
+    );
+  }
+  if (!city && !state) {
+    throw new Error("Provide either 'city' (e.g. 'san-francisco') or 'state' (e.g. 'CA').");
+  }
+
+  const params = new URLSearchParams();
+  if (city) params.set("city", city);
+  if (state) params.set("state", state.toUpperCase());
+  params.set("project_type", projectType);
+  if (typeof args.format === "string" && args.format.trim()) {
+    params.set("format", args.format.trim());
+  }
+
+  const queryUrl = `${CODES_API_BASE}/api/v1/solve?${params.toString()}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "codes_solve_project");
+  return {
+    source: "SpecVerify Codes (US building code, SolarAPP+ & AHJ deterministic solver)",
+    canonical_site: CODES_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
+async function handleCodesLookupCity(args = {}, fetchImpl) {
+  const slug = validateStrSlug(args.city, "city");
+  const canonicalUrl = `${CODES_API_BASE}/city/${encodeURIComponent(slug)}`;
+  const data = await fetchJson(canonicalUrl, fetchImpl, "codes_lookup_city");
+  return {
+    source: "SpecVerify Codes (verified US municipal building code & AHJ record)",
+    canonical_site: CODES_API_BASE,
+    canonical_url: canonicalUrl,
+    markdown_url: `${canonicalUrl}.md`,
+    ...data,
+  };
+}
+
+async function handleCodesCompareCities(args = {}, fetchImpl) {
+  const cities = validateDistinctSlugList(args.cities, "cities", 2, 5);
+  const queryUrl = `${CODES_API_BASE}/api/v1/compare`;
+  const data = await postJson(queryUrl, { cities }, fetchImpl, "codes_compare_cities");
+  return {
+    source: "SpecVerify Codes (batch US city building code delta comparison)",
+    canonical_site: CODES_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
+async function handleFipsGetChangelog(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  if (typeof args.since === "string" && args.since.trim()) {
+    const since = args.since.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) {
+      throw new Error("Parameter 'since' must be formatted as YYYY-MM-DD.");
+    }
+    params.set("since", since);
+  }
+  const qs = params.toString();
+  const queryUrl = `${FIPS_API_BASE}/api/v1/diff${qs ? `?${qs}` : ""}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "fips_get_changelog");
+  return {
+    source: "SpecVerify FIPS (nightly FedRAMP Marketplace diff ledger)",
+    canonical_site: FIPS_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
+async function handleCodesLookupAddress(args = {}, fetchImpl) {
+  const address = typeof args.address === "string" ? args.address.trim() : "";
+  if (address.length < 5) {
+    throw new Error("Parameter 'address' must be a full US street address (at least 5 characters).");
+  }
+  const params = new URLSearchParams({ q: address });
+  if (typeof args.project_type === "string" && args.project_type.trim()) {
+    const pt = args.project_type.trim();
+    if (!CODES_PROJECT_TYPES.has(pt)) {
+      throw new Error(
+        `Invalid 'project_type' '${pt}'. Must be one of: ${Array.from(CODES_PROJECT_TYPES).join(", ")}.`
+      );
+    }
+    params.set("project", pt);
+  }
+  if (typeof args.format === "string" && args.format.trim()) {
+    params.set("format", args.format.trim());
+  }
+  const queryUrl = `${CODES_API_BASE}/api/v1/address?${params.toString()}`;
+  const data = await fetchJson(queryUrl, fetchImpl, "codes_lookup_address");
+  return {
+    source: "SpecVerify Codes (nationwide 30,467-jurisdiction US Census + FEMA BCAT address resolver)",
+    canonical_site: CODES_API_BASE,
+    query_url: queryUrl,
+    ...data,
+  };
+}
+
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
   switch (name) {
     case "query_water_filters":
@@ -1481,6 +1950,22 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleCheckStrVerdict(args, fetchImpl);
     case "batch_compare_str_markets":
       return handleBatchCompareStrMarkets(args, fetchImpl);
+    case "fips_solve_requirements":
+      return handleFipsSolveRequirements(args, fetchImpl);
+    case "fips_compare_vendors":
+      return handleFipsCompareVendors(args, fetchImpl);
+    case "fips_search_fedramp":
+      return handleFipsSearchFedramp(args, fetchImpl);
+    case "fips_get_changelog":
+      return handleFipsGetChangelog(args, fetchImpl);
+    case "codes_solve_project":
+      return handleCodesSolveProject(args, fetchImpl);
+    case "codes_lookup_city":
+      return handleCodesLookupCity(args, fetchImpl);
+    case "codes_compare_cities":
+      return handleCodesCompareCities(args, fetchImpl);
+    case "codes_lookup_address":
+      return handleCodesLookupAddress(args, fetchImpl);
     default:
       throw new Error(
         `Unknown tool '${name}'. Available tools: ${TOOL_DEFINITIONS.map((t) => t.name).join(", ")}`
