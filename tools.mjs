@@ -1,38 +1,19 @@
-import { readFileSync } from "node:fs";
-
 export const WATER_API_BASE = "https://watercertindex.com";
 export const WFH_API_BASE = "https://stipendfit.com";
-export const STR_API_BASE = "https://strpermitindex.com";
-
-const PKG = JSON.parse(
-  readFileSync(new URL("./package.json", import.meta.url), "utf8")
-);
-export const MCP_VERSION = PKG.version;
-export const USER_AGENT = `specverify-mcp/${MCP_VERSION} (+https://github.com/akashdesai-personal/specverify-mcp)`;
-
-const STR_LEGAL_DISCLAIMER =
-  "Municipal ordinance data only—does not verify private HOA/CC&R restrictions and does not constitute legal advice. Verify with local planning departments before closing.";
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const USER_AGENT = "ax-buying-oracles-mcp/1.0.0 (+https://watercertindex.com)";
 
 function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
-async function fetchJson(url, fetchImpl = fetch, toolName) {
-  if (typeof toolName !== "string" || !toolName.trim()) {
-    throw new Error(
-      "fetchJson requires a non-empty toolName for X-SpecVerify-Tool attribution."
-    );
-  }
-
+async function fetchJson(url, fetchImpl = fetch) {
   const response = await fetchImpl(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
       "User-Agent": USER_AGENT,
-      "X-SpecVerify-Tool": toolName.trim(),
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
@@ -326,14 +307,15 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
-    name: "list_str_markets",
+    name: "solve_stipend_bundle",
     description:
-      "Query 45+ primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
-      "Zero auth required. Filter by state, region, jurisdiction_type (incorporated_city, mcd_town, or unincorporated_county), " +
-      "investor_legal (non-owner-occupied legality), permit transferability, max lodging/TOT tax, and optional field projection. " +
-      "Municipal ordinance data only—does not verify private HOA/CC&R restrictions or constitute legal advice.",
+      "Single-round-trip deterministic WFH Stipend solver backed by StipendFit (https://stipendfit.com/api/v1/solve). " +
+      "Encodes IRS Accountable Plan (Treas. Reg. § 1.62-2) vs Taxable LSA (Benepass/Forma/Compt/Navia) tax math, US state sales tax inside cap, " +
+      "Truemed HSA/FSA LMN overage stacking guardrails, Crandall/BTOD refurbished arbitrage vs Madison Seating/P2P red flags, " +
+      "hardware collision auto-injections (Secretlab trough, IKEA Lagkapten steel plate, Uplift Commercial track spacer), " +
+      "shared-desk envelopes (user2_height_in), petite footrest math, and BIFMA X5.11 (275-400 lb) ratings. Zero auth required.",
     annotations: {
-      title: "List & Filter Verified US STR Markets",
+      title: "Single-Round-Trip WFH Stipend, Tax/LSA & Collision Solver",
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -342,58 +324,27 @@ export const TOOL_DEFINITIONS = [
     inputSchema: {
       type: "object",
       properties: {
-        state: {
-          type: "string",
-          description: "Two-letter US state code (e.g. 'CA', 'NY', 'UT', 'CO', 'FL', 'AZ', 'TN').",
-        },
-        region: {
-          type: "string",
-          description: "Optional geographic region filter (e.g. 'Tahoe', 'Hamptons', 'Smokies').",
-        },
-        jurisdiction_type: {
-          type: "string",
-          enum: ["incorporated_city", "mcd_town", "unincorporated_county"],
-          description: "Governing legal entity type: 'incorporated_city', 'mcd_town', or 'unincorporated_county'.",
-        },
-        investor_legal: {
-          type: "string",
-          enum: ["legal_open", "legal_capped_waitlist", "zoning_restricted", "banned"],
-          description: "Filter by non-owner-occupied investor STR legality tier.",
-        },
-        transferable: {
-          type: "boolean",
-          description: "Filter by whether an existing STR permit transfers upon property sale.",
-        },
-        fields: {
-          oneOf: [
-            { type: "string" },
-            { type: "array", items: { type: "string" } },
-          ],
-          description: "Optional comma-separated string or array of fields to project.",
-        },
-        max_tot_pct: {
-          type: "number",
-          minimum: 0,
-          description: "Optional maximum combined transient occupancy / lodging tax percentage.",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 100,
-          description: "Optional maximum number of jurisdictions to return.",
-        },
+        height_in: { type: "number", minimum: 54, maximum: 84, description: "Primary user height in inches." },
+        weight_lb: { type: "number", minimum: 70, maximum: 450, description: "User weight in pounds." },
+        budget_usd: { type: "number", minimum: 300, maximum: 5000, description: "Corporate WFH stipend budget in USD." },
+        tax_plan: { type: "string", enum: ["accountable_plan", "taxable_lsa"], description: "IRS Accountable Plan vs Taxable LSA." },
+        state: { type: "string", description: "2-letter US state code for sales tax inside cap (e.g. CA, NY, TX, OR)." },
+        desk_model: { type: "string", description: "Optional desk model for hardware collision checks (e.g. secretlab-magnus-pro, ikea-lagkapten)." },
+        user2_height_in: { type: "number", minimum: 54, maximum: 84, description: "Optional second user height in inches for shared desk envelope." },
+        has_hsa_fsa: { type: "boolean", description: "Include Truemed HSA/FSA LMN overage stacker & IRS no-double-dipping guardrails." },
+        format: { type: "string", enum: ["full", "compact"], description: "Response verbosity ('compact' saves tokens)." },
       },
+      required: ["height_in", "budget_usd"],
       additionalProperties: false,
     },
   },
   {
-    name: "get_str_jurisdiction",
+    name: "compare_skus_diff",
     description:
-      "Fetch the complete primary-source verified STR ordinance record, permit caps, waitlist status, transferability, " +
-      "lodging tax rate, and official .gov / municipal code citations for a specific jurisdiction slug from STR Permit Index (strpermitindex.com). " +
-      "Zero auth required. Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+      "Token-lean batch diff endpoint (POST /api/v1/compare) for 2-5 product slugs on WaterCertIndex (water-air) or StipendFit (wfh-ergonomics). " +
+      "Returns ONLY fields that differ across the requested SKUs (delta_table, 70%+ token savings) plus provenance stamps (verified_at, source_url, evidence_tier). Zero auth required.",
     annotations: {
-      title: "Get Verified STR Ordinance Record by Jurisdiction Slug",
+      title: "Batch SKU Delta Diff (WaterCertIndex & StipendFit)",
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -402,78 +353,16 @@ export const TOOL_DEFINITIONS = [
     inputSchema: {
       type: "object",
       properties: {
-        slug: {
-          type: "string",
-          description: "Canonical jurisdiction slug (e.g. 'south-lake-tahoe-ca', 'el-dorado-county-tahoe-ca').",
+        niche: { type: "string", enum: ["water-air", "wfh-ergonomics"], description: "Target oracle ('water-air' or 'wfh-ergonomics')." },
+        slugs: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description: "2-5 distinct product slugs to diff.",
         },
       },
-      required: ["slug"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "resolve_str_address",
-    description:
-      "Resolve a US street address (or optional lat/lon coordinates for rural TIGER/Line fallback) via the official US Census Geocoder " +
-      "to determine its exact governing jurisdiction (incorporated_city vs mcd_town vs unincorporated_county) and return matched STR legality rules " +
-      "and .gov citations from STR Permit Index (strpermitindex.com). Zero auth required. Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
-    annotations: {
-      title: "Resolve US Street Address to Governing STR Rules",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    inputSchema: {
-      type: "object",
-      properties: {
-        address: {
-          type: "string",
-          description: "Full US street address including city, state, and ZIP.",
-        },
-        lat: {
-          type: "number",
-          minimum: -90,
-          maximum: 90,
-          description: "Optional WGS84 latitude for coordinate fallback (pair with lon).",
-        },
-        lon: {
-          type: "number",
-          minimum: -180,
-          maximum: 180,
-          description: "Optional WGS84 longitude for coordinate fallback (pair with lat).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "compare_str_markets",
-    description:
-      "Fetch a side-by-side regulatory comparison of two US STR jurisdictions (such as an incorporated city vs its surrounding " +
-      "unincorporated county) from STR Permit Index (strpermitindex.com). Zero auth required. " +
-      "Highlights permit caps, investor legality, transferability, TOT rates, and .gov citations. " +
-      "Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
-    annotations: {
-      title: "Compare Two US STR Jurisdictions Side by Side",
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: true,
-    },
-    inputSchema: {
-      type: "object",
-      properties: {
-        slug_a: {
-          type: "string",
-          description: "First jurisdiction slug (e.g. 'south-lake-tahoe-ca').",
-        },
-        slug_b: {
-          type: "string",
-          description: "Second jurisdiction slug (e.g. 'el-dorado-county-tahoe-ca').",
-        },
-      },
-      required: ["slug_a", "slug_b"],
+      required: ["niche", "slugs"],
       additionalProperties: false,
     },
   },
@@ -504,7 +393,7 @@ async function handleQueryWaterFilters(args = {}, fetchImpl) {
   params.set("limit", String(args.limit ?? 10));
 
   const queryUrl = `${WATER_API_BASE}/api/v1/query?${params.toString()}`;
-  const data = await fetchJson(queryUrl, fetchImpl, "query_water_filters");
+  const data = await fetchJson(queryUrl, fetchImpl);
 
   const items = (data.items ?? []).map((item) => ({
     slug: item.slug,
@@ -546,7 +435,7 @@ async function handleCompareWaterTco(args = {}, fetchImpl) {
     : 36;
 
   const catalogUrl = `${WATER_API_BASE}/api/v1/query`;
-  const data = await fetchJson(catalogUrl, fetchImpl, "compare_water_tco");
+  const data = await fetchJson(catalogUrl, fetchImpl);
   const bySlug = new Map((data.items ?? []).map((p) => [p.slug.toLowerCase(), p]));
 
   const requested = args.slugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
@@ -662,7 +551,7 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
   const queryUrl = `${WFH_API_BASE}/api/v1/query?height_in=${encodeURIComponent(
     String(heightInches)
   )}&budget_usd=${encodeURIComponent(String(budgetUsd))}`;
-  const data = await fetchJson(queryUrl, fetchImpl, "find_wfh_stipend_bundle");
+  const data = await fetchJson(queryUrl, fetchImpl);
 
   const targets = calculateBifmaTargets(heightInches);
   const rawBundles = Array.isArray(data.bundles) ? data.bundles : [];
@@ -812,7 +701,7 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
   const targets = heightInches !== undefined ? calculateBifmaTargets(heightInches) : null;
 
   const catalogUrl = `${WFH_API_BASE}/api/v1/query`;
-  const data = await fetchJson(catalogUrl, fetchImpl, "check_ergonomic_fit");
+  const data = await fetchJson(catalogUrl, fetchImpl);
   const bySlug = new Map((data.items ?? []).map((p) => [p.slug.toLowerCase(), p]));
 
   const requested = args.slugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean);
@@ -1040,138 +929,43 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
   };
 }
 
-function validateStrSlug(raw, paramName) {
-  if (typeof raw !== "string" || !raw.trim()) {
-    throw new Error(`Parameter '${paramName}' must be a non-empty jurisdiction slug.`);
-  }
-  const slug = raw.trim().toLowerCase();
-  if (!SLUG_PATTERN.test(slug)) {
-    throw new Error(`Invalid ${paramName} '${raw}'. Must be lowercase hyphen-separated.`);
-  }
-  return slug;
-}
-
-function withStrDisclaimer(payload) {
-  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-    const existing = typeof payload.disclaimer === "string" ? payload.disclaimer : "";
-    if (/hoa|cc&r/i.test(existing) && /legal advice/i.test(existing)) {
-      return payload;
-    }
-    return { ...payload, disclaimer: STR_LEGAL_DISCLAIMER };
-  }
-  return { data: payload, disclaimer: STR_LEGAL_DISCLAIMER };
-}
-
-async function handleListStrMarkets(args = {}, fetchImpl) {
+async function handleSolveStipendBundle(args, fetchImpl) {
   const params = new URLSearchParams();
-  if (typeof args.state === "string" && args.state.trim()) {
-    params.set("state", args.state.trim().toUpperCase());
-  }
-  if (typeof args.region === "string" && args.region.trim()) {
-    params.set("region", args.region.trim());
-  }
-  if (typeof args.jurisdiction_type === "string" && args.jurisdiction_type.trim()) {
-    params.set("jurisdiction_type", args.jurisdiction_type.trim());
-  }
-  if (typeof args.investor_legal === "string" && args.investor_legal.trim()) {
-    params.set("investor_legal", args.investor_legal.trim());
-  }
-  if (typeof args.transferable === "boolean") {
-    params.set("transferable", String(args.transferable));
-  }
-  if (args.fields !== undefined) {
-    const rawFields = Array.isArray(args.fields)
-      ? args.fields.map((f) => String(f).trim()).filter(Boolean).join(",")
-      : String(args.fields)
-          .split(",")
-          .map((f) => f.trim())
-          .filter(Boolean)
-          .join(",");
-    if (rawFields) params.set("fields", rawFields);
-  }
-  if (typeof args.max_tot_pct === "number" && Number.isFinite(args.max_tot_pct)) {
-    params.set("max_tot_pct", String(args.max_tot_pct));
-  }
-  if (typeof args.limit === "number" && Number.isInteger(args.limit) && args.limit > 0) {
-    params.set("limit", String(args.limit));
-  }
-
-  const qs = params.toString();
-  const queryUrl = `${STR_API_BASE}/api/v1/query${qs ? `?${qs}` : ""}`;
-  const data = await fetchJson(queryUrl, fetchImpl, "list_str_markets");
-  return withStrDisclaimer({
-    source: "STR Permit Index (primary-source .gov municipal & county ordinance dataset)",
-    canonical_site: STR_API_BASE,
-    query_url: queryUrl,
-    ...data,
-  });
-}
-
-async function handleGetStrJurisdiction(args = {}, fetchImpl) {
-  const slug = validateStrSlug(args.slug, "slug");
-  const url = `${STR_API_BASE}/markets/${encodeURIComponent(slug)}`;
-  const data = await fetchJson(url, fetchImpl, "get_str_jurisdiction");
-  return withStrDisclaimer({
-    source: "STR Permit Index (verified municipal/county ordinance record)",
-    canonical_site: STR_API_BASE,
-    canonical_url: url,
-    markdown_url: `${url}.md`,
-    ...data,
-  });
-}
-
-async function handleResolveStrAddress(args = {}, fetchImpl) {
-  const address = typeof args.address === "string" ? args.address.trim() : "";
-  const hasLat = args.lat !== undefined;
-  const hasLon = args.lon !== undefined;
-  if (hasLat !== hasLon) {
-    throw new Error("Parameters 'lat' and 'lon' must be provided together.");
-  }
-  if (!address && !(hasLat && hasLon)) {
-    throw new Error("Provide a US street 'address' or both 'lat' and 'lon' coordinates.");
-  }
-  const params = new URLSearchParams();
-  if (address) params.set("address", address);
-  if (hasLat && hasLon) {
-    params.set("lat", String(args.lat));
-    params.set("lon", String(args.lon));
-  }
-  const url = `${STR_API_BASE}/api/v1/resolve-address?${params.toString()}`;
-  const data = await fetchJson(url, fetchImpl, "resolve_str_address");
-  return withStrDisclaimer({
-    source: "STR Permit Index (US Census Geocoder boundary resolution + verified STR rules)",
-    canonical_site: STR_API_BASE,
-    ...data,
-  });
-}
-
-async function handleCompareStrMarkets(args = {}, fetchImpl) {
-  const slugA = validateStrSlug(args.slug_a, "slug_a");
-  const slugB = validateStrSlug(args.slug_b, "slug_b");
-  if (slugA === slugB) {
-    throw new Error(`Parameters 'slug_a' and 'slug_b' must be different (both '${slugA}').`);
-  }
-  const primaryUrl = `${STR_API_BASE}/vs/${encodeURIComponent(slugA)}-vs-${encodeURIComponent(slugB)}`;
-  let resolvedUrl = primaryUrl;
-  let data;
-  try {
-    data = await fetchJson(primaryUrl, fetchImpl, "compare_str_markets");
-  } catch (err) {
-    if (err instanceof Error && err.message.includes("HTTP 404")) {
-      const reversedUrl = `${STR_API_BASE}/vs/${encodeURIComponent(slugB)}-vs-${encodeURIComponent(slugA)}`;
-      data = await fetchJson(reversedUrl, fetchImpl, "compare_str_markets");
-      resolvedUrl = reversedUrl;
-    } else {
-      throw err;
+  for (const key of [
+    "height_in",
+    "weight_lb",
+    "budget_usd",
+    "tax_plan",
+    "state",
+    "desk_model",
+    "user2_height_in",
+    "has_hsa_fsa",
+    "format",
+  ]) {
+    if (args[key] !== undefined && args[key] !== null) {
+      params.set(key, String(args[key]));
     }
   }
-  return withStrDisclaimer({
-    source: "STR Permit Index (side-by-side STR ordinance comparison)",
-    canonical_site: STR_API_BASE,
-    canonical_url: resolvedUrl,
-    markdown_url: `${resolvedUrl}.md`,
-    ...data,
+  return fetchJson(`${WFH_API_BASE}/api/v1/solve?${params.toString()}`, fetchImpl);
+}
+
+async function handleCompareSkusDiff(args, fetchImpl) {
+  const base = args.niche === "wfh-ergonomics" ? WFH_API_BASE : WATER_API_BASE;
+  const response = await fetchImpl(`${base}/api/v1/compare`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "User-Agent": USER_AGENT,
+    },
+    body: JSON.stringify({ slugs: args.slugs }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
+  if (!response.ok) {
+    const bodyText = await response.text().catch(() => "");
+    throw new Error(`Upstream API ${base}/api/v1/compare returned HTTP ${response.status}: ${bodyText.slice(0, 300)}`);
+  }
+  return response.json();
 }
 
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
@@ -1184,14 +978,10 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleFindWfhStipendBundle(args, fetchImpl);
     case "check_ergonomic_fit":
       return handleCheckErgonomicFit(args, fetchImpl);
-    case "list_str_markets":
-      return handleListStrMarkets(args, fetchImpl);
-    case "get_str_jurisdiction":
-      return handleGetStrJurisdiction(args, fetchImpl);
-    case "resolve_str_address":
-      return handleResolveStrAddress(args, fetchImpl);
-    case "compare_str_markets":
-      return handleCompareStrMarkets(args, fetchImpl);
+    case "solve_stipend_bundle":
+      return handleSolveStipendBundle(args, fetchImpl);
+    case "compare_skus_diff":
+      return handleCompareSkusDiff(args, fetchImpl);
     default:
       throw new Error(
         `Unknown tool '${name}'. Available tools: ${TOOL_DEFINITIONS.map((t) => t.name).join(", ")}`

@@ -1,12 +1,11 @@
-# SpecVerify MCP (`specverify-mcp`)
+# AX Buying Oracles MCP Server (`ax-buying-oracles-mcp`)
 
 Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic, primary-source verified product specs, certifications, and calculators backed live by:
 
 - **[WaterCertIndex](https://watercertindex.com)** — 20 audited water filtration systems with NSF/ANSI/WQA/IAPMO registry verification (standards 42, 53, 58, 401, P473), strict PFAS certification filtering (excluding SGS/internal-lab `tested_only` marketing traps), and 3-year OEM filter Total Cost of Ownership (TCO).
 - **[StipendFit](https://stipendfit.com)** — 25 audited standing desks, ergonomic chairs, and monitor arms with BIFMA G1 anthropometric height math, `$500`–`$2,000` corporate WFH stipend bundle optimization, and hardware-trap auditing (petite `<5'4"` traps, `45"+` tall wobble, Secretlab MAGNUS Pro 10.5cm clamp traps, and Herman Miller Aeron A/B/C fixed seat depth).
-- **[STR Permit Index](https://strpermitindex.com)** — 45+ primary-source verified US short-term rental jurisdictions (plus 20+ head-to-head `/vs/` boundary comparisons) with `.gov` ordinance citations, permit caps, waitlists, transferability, TOT taxes, and live US Census TIGER/Line boundary resolution.
 
-**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, and `https://strpermitindex.com/api/v1/query`).
+**No API keys. No sign-up. Zero scraping.** Every tool calls our live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query` and `https://stipendfit.com/api/v1/query`).
 
 ---
 
@@ -18,24 +17,18 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 | `compare_water_tco` | [watercertindex.com](https://watercertindex.com) | Compute deterministic 36-month (or custom horizon) OEM filter replacement TCO and third-party `certified` vs `tested_only` certification scope breakdown for specific slugs. |
 | `find_wfh_stipend_bundle` | [stipendfit.com](https://stipendfit.com) | Rank anthropometrically valid standing desk + ergonomic chair (+ optional clamp-compatible monitor arm) bundles for exact user height (`54"`–`84"`), weight (`lbs`), and corporate WFH stipend cap (`$500`–`$2,000`). |
 | `check_ergonomic_fit` | [stipendfit.com](https://stipendfit.com) | Audit specific desk, chair, and monitor arm slugs for BIFMA G1 petite (`<5'4"`) traps, `45"+` tall wobble, Secretlab MAGNUS Pro 10.5cm cable-tray clamp traps, and Aeron A/B/C fixed seat depth. |
-| `list_str_markets` | [strpermitindex.com](https://strpermitindex.com) | Filter 45+ verified US STR jurisdictions by state, region, authority type (`incorporated_city`, `mcd_town`, `unincorporated_county`), investor legality, permit transferability, and max TOT tax. |
-| `get_str_jurisdiction` | [strpermitindex.com](https://strpermitindex.com) | Fetch the complete primary-source STR ordinance dossier, permit cap, waitlist status, and `.gov` citation for a jurisdiction slug. |
-| `resolve_str_address` | [strpermitindex.com](https://strpermitindex.com) | Resolve a US street address (or `lat`/`lon` coordinates) via US Census TIGER/Line boundaries to its exact governing STR jurisdiction and matched ordinance rules. |
-| `compare_str_markets` | [strpermitindex.com](https://strpermitindex.com) | Compare two neighboring US STR jurisdictions (e.g., incorporated city vs unincorporated county) side-by-side. |
 
 ---
 
-## Quick Start (`npx`)
+## Quick Start (1-Command `npx`)
 
 ```bash
-npx -y specverify-mcp
+npx -y ax-buying-oracles-mcp
 ```
 
-Or run locally from source:
+Or run locally from this directory:
 
 ```bash
-git clone https://github.com/akashdesai-personal/specverify-mcp.git
-cd specverify-mcp
 npm install
 npm start
 ```
@@ -49,18 +42,12 @@ npm start
 ```json
 {
   "mcpServers": {
-    "specverify": {
+    "ax-buying-oracles": {
       "command": "npx",
-      "args": ["-y", "specverify-mcp"]
+      "args": ["-y", "ax-buying-oracles-mcp"]
     }
   }
 }
-```
-
-### Claude Code
-
-```bash
-claude mcp add specverify -- npx -y specverify-mcp
 ```
 
 ### Cursor (`.cursor/mcp.json`)
@@ -68,9 +55,9 @@ claude mcp add specverify -- npx -y specverify-mcp
 ```json
 {
   "mcpServers": {
-    "specverify": {
+    "ax-buying-oracles": {
       "command": "npx",
-      "args": ["-y", "specverify-mcp"]
+      "args": ["-y", "ax-buying-oracles-mcp"]
     }
   }
 }
@@ -81,22 +68,22 @@ claude mcp add specverify -- npx -y specverify-mcp
 ```json
 {
   "mcpServers": {
-    "specverify": {
+    "ax-buying-oracles": {
       "command": "npx",
-      "args": ["-y", "specverify-mcp"]
+      "args": ["-y", "ax-buying-oracles-mcp"]
     }
   }
 }
 ```
 
-### Local Development Config
+### Local Development Config (Before npm Publish)
 
 ```json
 {
   "mcpServers": {
-    "specverify": {
+    "ax-buying-oracles": {
       "command": "node",
-      "args": ["/absolute/path/to/specverify-mcp/index.mjs"]
+      "args": ["/absolute/path/to/mcp-server/index.mjs"]
     }
   }
 }
@@ -104,12 +91,12 @@ claude mcp add specverify -- npx -y specverify-mcp
 
 ---
 
-## Verification
+## Automated Live Verification
 
-Run syntax checks, unit tests (header attribution + registry metadata parity), and end-to-end live stdio MCP tests:
+Run the end-to-end stdio MCP smoke test against both live production APIs:
 
 ```bash
-npm run typecheck && npm test
+npm test
 ```
 
 ---
@@ -118,6 +105,5 @@ npm run typecheck && npm test
 
 - **WaterCertIndex:** [https://watercertindex.com](https://watercertindex.com) · [llms.txt](https://watercertindex.com/llms.txt) · [OpenAPI 3.1](https://watercertindex.com/openapi.json) · [Live JSON API](https://watercertindex.com/api/v1/query)
 - **StipendFit:** [https://stipendfit.com](https://stipendfit.com) · [llms.txt](https://stipendfit.com/llms.txt) · [OpenAPI 3.1](https://stipendfit.com/openapi.json) · [Live JSON API](https://stipendfit.com/api/v1/query)
-- **STR Permit Index:** [https://strpermitindex.com](https://strpermitindex.com) · [llms.txt](https://strpermitindex.com/llms.txt) · [OpenAPI 3.1](https://strpermitindex.com/openapi.json) · [Live JSON API](https://strpermitindex.com/api/v1/query)
 
 Published by **SpecVerify Media** · MIT License.
