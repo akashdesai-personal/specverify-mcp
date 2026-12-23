@@ -43,6 +43,22 @@ async function runHeaderAttributionUnitTests() {
       mockBody: { updated_at: "2026-01-01", items: [] },
     },
     {
+      name: "solve_stipend_bundle",
+      args: { height_in: 74, budget_usd: 1500, tax_plan: "taxable_lsa", format: "compact" },
+      expectedMethod: "GET",
+      expectedUrl:
+        "https://stipendfit.com/api/v1/solve?height_in=74&budget_usd=1500&tax_plan=taxable_lsa&format=compact",
+      mockBody: { niche: "wfh-ergonomics", matched_bundles_count: 1 },
+    },
+    {
+      name: "compare_skus_diff",
+      args: { niche: "water-air", slugs: ["apec-roes-50", "aquasana-smartflow-ro"] },
+      expectedMethod: "POST",
+      expectedUrl: "https://watercertindex.com/api/v1/compare",
+      expectedBody: JSON.stringify({ slugs: ["apec-roes-50", "aquasana-smartflow-ro"] }),
+      mockBody: { niche: "water-air", differing_fields_count: 1, delta_table: {}, provenance: [] },
+    },
+    {
       name: "list_str_markets",
       args: { state: "CA", limit: 2 },
       mockBody: { returned: 0, total_matched: 0, items: [] },
@@ -137,7 +153,7 @@ async function runHeaderAttributionUnitTests() {
     }
   }
   console.log(
-    `PASS [1/14] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
+    `PASS [1/16] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
   );
 
   // Verify compare_str_markets 404 reversed-slug fallback also stamps both headers
@@ -168,7 +184,7 @@ async function runHeaderAttributionUnitTests() {
     assert.equal(call.headers["User-Agent"], expectedUserAgent);
     assert.equal(call.headers["X-SpecVerify-Tool"], "compare_str_markets");
   }
-  console.log("PASS [2/14] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+  console.log("PASS [2/16] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
 
   // Verify check_str_verdict address mode + batch_compare_str_markets input validation
   const addrCalls = [];
@@ -220,7 +236,7 @@ async function runHeaderAttributionUnitTests() {
     () => executeTool("batch_compare_str_markets", { slugs: ["austin-tx", "austin-tx"] }, { fetchImpl: addrFetch }),
     /distinct/i
   );
-  console.log("PASS [3/14] unit/v1.2 -> check_str_verdict address mode + batch_compare_str_markets validation verified");
+  console.log("PASS [3/16] unit/v1.2 -> check_str_verdict address mode + batch_compare_str_markets validation verified");
 }
 
 function runRegistryMetadataTests() {
@@ -249,7 +265,7 @@ function runRegistryMetadataTests() {
   assert.ok(smitheryYaml.includes("specverify-mcp"), "smithery.yaml must invoke specverify-mcp");
 
   console.log(
-    `PASS [4/14] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
+    `PASS [4/16] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
   );
 }
 
@@ -271,13 +287,14 @@ async function runTests() {
   await client.connect(transport);
 
   try {
-    // 1. Verify tools/list returns all 10 expected tools with AX-SEO descriptions
+    // 1. Verify tools/list returns all 12 expected tools with AX-SEO descriptions
     const listed = await client.listTools();
     const names = listed.tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
       "batch_compare_str_markets",
       "check_ergonomic_fit",
       "check_str_verdict",
+      "compare_skus_diff",
       "compare_str_markets",
       "compare_water_tco",
       "find_wfh_stipend_bundle",
@@ -285,6 +302,7 @@ async function runTests() {
       "list_str_markets",
       "query_water_filters",
       "resolve_str_address",
+      "solve_stipend_bundle",
     ]);
     for (const tool of listed.tools) {
       assert.ok(
@@ -297,7 +315,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [5/14] tools/list -> 10 AX-SEO tools verified:", names.join(", "));
+    console.log("PASS [5/16] tools/list -> 12 AX-SEO tools verified:", names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -319,7 +337,7 @@ async function runTests() {
       assert.ok(item.product_url.startsWith("https://watercertindex.com/product/"));
     }
     console.log(
-      `PASS [6/14] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
+      `PASS [6/16] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
     );
 
     // 3. Live call: compare_water_tco (certified vs tested_only trap)
@@ -342,7 +360,7 @@ async function runTests() {
       "Expected express-water-ro5dx tested_only trap to be surfaced"
     );
     console.log(
-      `PASS [7/14] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
+      `PASS [7/16] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
     );
 
     // 4. Live call: find_wfh_stipend_bundle (tall user + monitor arm within $1,500)
@@ -366,7 +384,7 @@ async function runTests() {
       assert.ok(b.desk && b.chair && b.monitor_arm, "Expected desk, chair, and monitor_arm in bundle");
     }
     console.log(
-      `PASS [8/14] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
+      `PASS [8/16] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
     );
 
     // 5. Live call: check_ergonomic_fit (Secretlab 10.5cm clamp trap + petite trap + Aeron fixed seat depth)
@@ -401,7 +419,7 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [9/14] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [9/16] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
     // 6. Live call: list_str_markets
@@ -414,7 +432,7 @@ async function runTests() {
     assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
     assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
     assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
-    console.log(`PASS [10/14] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+    console.log(`PASS [10/16] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
 
     // 7. Live call: get_str_jurisdiction
     const strDetailRes = parseToolResult(
@@ -425,7 +443,7 @@ async function runTests() {
     );
     assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
     assert.ok(strDetailRes.official_source_url.startsWith("https://"));
-    console.log(`PASS [11/14] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+    console.log(`PASS [11/16] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
 
     // 8. Live call: compare_str_markets
     const strVsRes = parseToolResult(
@@ -438,7 +456,7 @@ async function runTests() {
       })
     );
     assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
-    console.log(`PASS [12/14] compare_str_markets -> ${strVsRes.canonical_url}`);
+    console.log(`PASS [12/16] compare_str_markets -> ${strVsRes.canonical_url}`);
 
     // 9. Live call: check_str_verdict
     const verdictRes = parseToolResult(
@@ -451,7 +469,7 @@ async function runTests() {
     assert.ok(Array.isArray(verdictRes.deal_killers), "Expected deal_killers array from check_str_verdict");
     assert.ok(/hoa|cc&r/i.test(verdictRes.disclaimer), "Expected non-HOA disclaimer on check_str_verdict");
     console.log(
-      `PASS [13/14] check_str_verdict -> maui-county-hi verdict=${verdictRes.verdict}, deal_killers=${verdictRes.deal_killers.length}`
+      `PASS [13/16] check_str_verdict -> maui-county-hi verdict=${verdictRes.verdict}, deal_killers=${verdictRes.deal_killers.length}`
     );
 
     // 10. Live call: batch_compare_str_markets
@@ -472,10 +490,50 @@ async function runTests() {
       assert.ok(Array.isArray(row.deal_killers), `Expected deal_killers array for ${row.slug}`);
     }
     console.log(
-      `PASS [14/14] batch_compare_str_markets -> compared ${batchRes.comparison.length} markets (${batchRes.comparison.map((r) => `${r.slug}=${r.verdict}`).join(", ")})`
+      `PASS [14/16] batch_compare_str_markets -> compared ${batchRes.comparison.length} markets (${batchRes.comparison.map((r) => `${r.slug}=${r.verdict}`).join(", ")})`
     );
 
-    console.log("\nALL 14 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
+    // 11. Live call: solve_stipend_bundle (IRS tax/LSA + Truemed + collision solver)
+    const solveRes = parseToolResult(
+      await client.callTool({
+        name: "solve_stipend_bundle",
+        arguments: {
+          height_in: 74,
+          weight_lb: 200,
+          budget_usd: 1500,
+          tax_plan: "taxable_lsa",
+          state: "CA",
+          has_hsa_fsa: true,
+          format: "compact",
+        },
+      })
+    );
+    assert.equal(solveRes.niche, "wfh-ergonomics");
+    assert.equal(solveRes.financial_compliance.est_lsa_income_tax_drag_usd, 450);
+    assert.ok(solveRes.matched_bundles_count > 0, "Expected matched bundles from /api/v1/solve");
+    console.log(
+      `PASS [15/16] solve_stipend_bundle -> ${solveRes.matched_bundles_count} bundles, LSA drag=$${solveRes.financial_compliance.est_lsa_income_tax_drag_usd}`
+    );
+
+    // 12. Live call: compare_skus_diff (POST /api/v1/compare token-lean delta_table)
+    const diffRes = parseToolResult(
+      await client.callTool({
+        name: "compare_skus_diff",
+        arguments: {
+          niche: "water-air",
+          slugs: ["apec-roes-50", "aquasana-smartflow-ro"],
+        },
+      })
+    );
+    assert.equal(diffRes.niche, "water-air");
+    assert.ok(diffRes.differing_fields_count > 0, "Expected differing fields in delta_table");
+    assert.ok(diffRes.delta_table.price_usd, "Expected price_usd in delta_table");
+    assert.equal(diffRes.provenance.length, 2);
+    console.log(
+      `PASS [16/16] compare_skus_diff -> ${diffRes.differing_fields_count} differing fields, ${diffRes.omitted_identical_fields.length} identical omitted`
+    );
+
+    console.log("\nALL 16 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }

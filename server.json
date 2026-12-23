@@ -33,7 +33,8 @@
           "api": "https://watercertindex.com/api/v1/query",
           "tools": [
             "query_water_filters",
-            "compare_water_tco"
+            "compare_water_tco",
+            "compare_skus_diff"
           ]
         },
         {
@@ -42,7 +43,9 @@
           "api": "https://stipendfit.com/api/v1/query",
           "tools": [
             "find_wfh_stipend_bundle",
-            "check_ergonomic_fit"
+            "check_ergonomic_fit",
+            "solve_stipend_bundle",
+            "compare_skus_diff"
           ]
         },
         {
@@ -79,6 +82,16 @@
           "name": "check_ergonomic_fit",
           "source": "https://stipendfit.com",
           "summary": "Audit desk, chair, and monitor arm slugs for petite (<5'4\") traps, tall 45\"+ wobble, Secretlab MAGNUS Pro 10.5cm clamp traps, and Aeron A/B/C fixed seat depth."
+        },
+        {
+          "name": "solve_stipend_bundle",
+          "source": "https://stipendfit.com",
+          "summary": "Single-round-trip deterministic WFH stipend solver with IRS Accountable Plan vs Taxable LSA math, state sales tax, Truemed HSA/FSA guardrails, and hardware collision auto-injections."
+        },
+        {
+          "name": "compare_skus_diff",
+          "source": "https://watercertindex.com",
+          "summary": "Token-lean batch SKU delta diff (POST /api/v1/compare) for 2-5 product slugs on WaterCertIndex (water-air) or StipendFit (wfh-ergonomics)."
         },
         {
           "name": "list_str_markets",

@@ -355,6 +355,107 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: "solve_stipend_bundle",
+    description:
+      "Single-round-trip deterministic WFH Stipend solver backed by StipendFit (https://stipendfit.com/api/v1/solve). " +
+      "Encodes IRS Accountable Plan (Treas. Reg. § 1.62-2) vs Taxable LSA (Benepass/Forma/Compt/Navia) tax math, US state sales tax inside cap, " +
+      "Truemed HSA/FSA LMN overage stacking guardrails, Crandall/BTOD refurbished arbitrage vs Madison Seating/P2P red flags, " +
+      "hardware collision auto-injections (Secretlab trough, IKEA Lagkapten steel plate, Uplift Commercial track spacer), " +
+      "shared-desk envelopes (user2_height_in), petite footrest math, and BIFMA X5.11 (275-400 lb) ratings. Zero auth required.",
+    annotations: {
+      title: "Single-Round-Trip WFH Stipend, Tax/LSA & Collision Solver",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        height_in: {
+          type: "number",
+          minimum: 54,
+          maximum: 84,
+          description: "Primary user height in inches.",
+        },
+        weight_lb: {
+          type: "number",
+          minimum: 70,
+          maximum: 450,
+          description: "User weight in pounds.",
+        },
+        budget_usd: {
+          type: "number",
+          minimum: 300,
+          maximum: 5000,
+          description: "Corporate WFH stipend budget in USD.",
+        },
+        tax_plan: {
+          type: "string",
+          enum: ["accountable_plan", "taxable_lsa"],
+          description: "IRS Accountable Plan vs Taxable LSA.",
+        },
+        state: {
+          type: "string",
+          description: "2-letter US state code for sales tax inside cap (e.g. CA, NY, TX, OR).",
+        },
+        desk_model: {
+          type: "string",
+          description: "Optional desk model for hardware collision checks (e.g. secretlab-magnus-pro, ikea-lagkapten).",
+        },
+        user2_height_in: {
+          type: "number",
+          minimum: 54,
+          maximum: 84,
+          description: "Optional second user height in inches for shared desk envelope.",
+        },
+        has_hsa_fsa: {
+          type: "boolean",
+          description: "Include Truemed HSA/FSA LMN overage stacker & IRS no-double-dipping guardrails.",
+        },
+        format: {
+          type: "string",
+          enum: ["full", "compact"],
+          description: "Response verbosity ('compact' saves tokens).",
+        },
+      },
+      required: ["height_in", "budget_usd"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "compare_skus_diff",
+    description:
+      "Token-lean batch diff endpoint (POST /api/v1/compare) for 2-5 product slugs on WaterCertIndex (water-air) or StipendFit (wfh-ergonomics). " +
+      "Returns ONLY fields that differ across the requested SKUs (delta_table, 70%+ token savings) plus provenance stamps (verified_at, source_url, evidence_tier). Zero auth required.",
+    annotations: {
+      title: "Batch SKU Delta Diff (WaterCertIndex & StipendFit)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        niche: {
+          type: "string",
+          enum: ["water-air", "wfh-ergonomics"],
+          description: "Target oracle ('water-air' or 'wfh-ergonomics').",
+        },
+        slugs: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description: "2-5 distinct product slugs to diff.",
+        },
+      },
+      required: ["niche", "slugs"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "list_str_markets",
     description:
       "Query 83 primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
@@ -1320,6 +1421,40 @@ async function handleBatchCompareStrMarkets(args = {}, fetchImpl) {
   });
 }
 
+async function handleSolveStipendBundle(args = {}, fetchImpl) {
+  const params = new URLSearchParams();
+  for (const key of [
+    "height_in",
+    "weight_lb",
+    "budget_usd",
+    "tax_plan",
+    "state",
+    "desk_model",
+    "user2_height_in",
+    "has_hsa_fsa",
+    "format",
+  ]) {
+    if (args[key] !== undefined && args[key] !== null) {
+      params.set(key, String(args[key]));
+    }
+  }
+  return fetchJson(
+    `${WFH_API_BASE}/api/v1/solve?${params.toString()}`,
+    fetchImpl,
+    "solve_stipend_bundle"
+  );
+}
+
+async function handleCompareSkusDiff(args = {}, fetchImpl) {
+  const base = args.niche === "wfh-ergonomics" ? WFH_API_BASE : WATER_API_BASE;
+  return postJson(
+    `${base}/api/v1/compare`,
+    { slugs: args.slugs },
+    fetchImpl,
+    "compare_skus_diff"
+  );
+}
+
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
   switch (name) {
     case "query_water_filters":
@@ -1330,6 +1465,10 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleFindWfhStipendBundle(args, fetchImpl);
     case "check_ergonomic_fit":
       return handleCheckErgonomicFit(args, fetchImpl);
+    case "solve_stipend_bundle":
+      return handleSolveStipendBundle(args, fetchImpl);
+    case "compare_skus_diff":
+      return handleCompareSkusDiff(args, fetchImpl);
     case "list_str_markets":
       return handleListStrMarkets(args, fetchImpl);
     case "get_str_jurisdiction":

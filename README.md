@@ -10,7 +10,7 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 
 ---
 
-## Exposed Tools (10 Tools Across 3 Domains)
+## Exposed Tools (12 Tools Across 3 Domains)
 
 | Tool | Live Data Source | Purpose |
 | :--- | :--- | :--- |
@@ -18,6 +18,8 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 | `compare_water_tco` | [watercertindex.com](https://watercertindex.com) | Compute deterministic 36-month (or custom horizon) OEM filter replacement TCO and third-party `certified` vs `tested_only` certification scope breakdown for specific slugs. |
 | `find_wfh_stipend_bundle` | [stipendfit.com](https://stipendfit.com) | Rank anthropometrically valid standing desk + ergonomic chair (+ optional clamp-compatible monitor arm) bundles for exact user height (`54"`–`84"`), weight (`lbs`), and corporate WFH stipend cap (`$500`–`$2,000`). |
 | `check_ergonomic_fit` | [stipendfit.com](https://stipendfit.com) | Audit specific desk, chair, and monitor arm slugs for BIFMA G1 petite (`<5'4"`) traps, `45"+` tall wobble, Secretlab MAGNUS Pro 10.5cm cable-tray clamp traps, and Aeron A/B/C fixed seat depth. |
+| `solve_stipend_bundle` | [stipendfit.com](https://stipendfit.com) | Single-round-trip WFH stipend solver (`GET /api/v1/solve`) encoding IRS Accountable Plan vs Taxable LSA math, state sales tax, Truemed HSA/FSA guardrails, and hardware collision auto-injections. |
+| `compare_skus_diff` | [watercertindex.com](https://watercertindex.com) / [stipendfit.com](https://stipendfit.com) | Token-lean batch SKU delta diff (`POST /api/v1/compare`) returning only differing fields (`delta_table`) + provenance stamps for 2–5 `water-air` or `wfh-ergonomics` slugs. |
 | `list_str_markets` | [strpermitindex.com](https://strpermitindex.com) | Filter 83 verified US STR jurisdictions by state, region, authority type (`incorporated_city`, `mcd_town`, `unincorporated_county`), investor legality, permit transferability, and max TOT tax. |
 | `get_str_jurisdiction` | [strpermitindex.com](https://strpermitindex.com) | Fetch the complete primary-source STR ordinance dossier, permit cap, waitlist status, and `.gov` citation for a jurisdiction slug. |
 | `resolve_str_address` | [strpermitindex.com](https://strpermitindex.com) | Resolve a US street address (or `lat`/`lon` coordinates) via US Census TIGER/Line boundaries to its exact governing STR jurisdiction and matched ordinance rules. |
