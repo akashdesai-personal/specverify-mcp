@@ -44,7 +44,9 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 
 ---
 
-## Quick Start (`npx`)
+## Quick Start (Zero-Auth `npx`)
+
+Zero API keys, zero environment variables, and zero sign-up required—run directly over stdio:
 
 ```bash
 npx -y specverify-mcp
@@ -61,7 +63,36 @@ npm start
 
 ---
 
-## Client Configuration
+## Agent Skill Installation
+
+This repository ships a standard Agent Skill at [`skills/specverify/SKILL.md`](skills/specverify/SKILL.md) that helps AI coding and research agents route to the right zero-auth `specverify-mcp` tools across all 6 verticals.
+
+### Install via `npx skills` (Claude Code, Cursor, Codex, Antigravity, etc.)
+
+```bash
+npx skills add akashdesai-personal/specverify-mcp
+```
+
+### Manual Installation
+
+Copy `skills/specverify/SKILL.md` into your client's skills directory:
+
+- **Claude Code:** `.claude/skills/specverify/SKILL.md` (or `~/.claude/skills/specverify/SKILL.md`)
+- **Cursor:** `.cursor/skills/specverify/SKILL.md`
+- **Codex / generic Agent Skills:** `.agents/skills/specverify/SKILL.md`
+- **Antigravity:** `~/.gemini/antigravity/skills/specverify/SKILL.md`
+
+---
+
+## Reference Agents & Examples
+
+See **[specverify-examples](https://github.com/akashdesai-personal/specverify-examples)** for runnable reference agents and framework starter integrations built on top of `specverify-mcp` and the SpecVerify JSON APIs.
+
+---
+
+## Client Configuration (Zero-Auth)
+
+No `env` block, API keys, or tokens are required for any MCP client.
 
 ### Claude Desktop (`claude_desktop_config.json`)
 

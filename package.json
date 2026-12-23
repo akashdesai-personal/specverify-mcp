@@ -1,7 +1,7 @@
 {
   "name": "specverify-mcp",
   "mcpName": "io.github.akashdesai-personal/specverify-mcp",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Zero-auth MCP server for SpecVerify Oracles — NSF water filters (watercertindex.com), BIFMA WFH bundles (stipendfit.com), US STR permits (strpermitindex.com), FedRAMP/FIPS 140-3 (fips.specverify.dev), US building codes (codes.specverify.dev), and CA ADU ordinances (adu.specverify.dev).",
   "type": "module",
   "main": "./index.mjs",
@@ -12,6 +12,7 @@
     "index.mjs",
     "tools.mjs",
     "server.json",
+    "skills",
     "README.md",
     "LICENSE"
   ],
