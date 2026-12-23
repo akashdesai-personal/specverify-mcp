@@ -27,164 +27,33 @@
       "authentication": "none",
       "readOnly": true,
       "dataSources": [
-        {
-          "name": "WaterCertIndex",
-          "url": "https://watercertindex.com",
-          "api": "https://watercertindex.com/api/v1/query",
-          "tools": [
-            "query_water_filters",
-            "compare_water_tco",
-            "compare_skus_diff"
-          ]
-        },
-        {
-          "name": "StipendFit",
-          "url": "https://stipendfit.com",
-          "api": "https://stipendfit.com/api/v1/query",
-          "tools": [
-            "find_wfh_stipend_bundle",
-            "check_ergonomic_fit",
-            "solve_stipend_bundle",
-            "compare_skus_diff"
-          ]
-        },
-        {
-          "name": "STR Permit Index",
-          "url": "https://strpermitindex.com",
-          "api": "https://strpermitindex.com/api/v1/query",
-          "tools": [
-            "list_str_markets",
-            "get_str_jurisdiction",
-            "resolve_str_address",
-            "compare_str_markets",
-            "check_str_verdict",
-            "batch_compare_str_markets"
-          ]
-        },
-        {
-          "name": "SpecVerify FIPS",
-          "url": "https://fips.specverify.dev",
-          "api": "https://fips.specverify.dev/api/v1/solve",
-          "tools": [
-            "fips_solve_requirements",
-            "fips_compare_vendors",
-            "fips_search_fedramp",
-            "fips_get_changelog"
-          ]
-        },
-        {
-          "name": "SpecVerify Codes",
-          "url": "https://codes.specverify.dev",
-          "api": "https://codes.specverify.dev/api/v1/solve",
-          "tools": [
-            "codes_solve_project",
-            "codes_lookup_city",
-            "codes_compare_cities",
-            "codes_lookup_address"
-          ]
-        }
+        { "name": "WaterCertIndex", "url": "https://watercertindex.com" },
+        { "name": "StipendFit", "url": "https://stipendfit.com" },
+        { "name": "STR Permit Index", "url": "https://strpermitindex.com" },
+        { "name": "SpecVerify FIPS", "url": "https://fips.specverify.dev" },
+        { "name": "SpecVerify Codes", "url": "https://codes.specverify.dev" }
       ],
       "tools": [
-        {
-          "name": "query_water_filters",
-          "source": "https://watercertindex.com",
-          "summary": "Filter 20 audited water filters by NSF/ANSI standard (42, 53, 58, 401, P473), strict PFAS certification, form factor, and max 3-year OEM TCO."
-        },
-        {
-          "name": "compare_water_tco",
-          "source": "https://watercertindex.com",
-          "summary": "Compute deterministic 36-month (or custom horizon) OEM filter replacement TCO and third-party certified vs tested_only scope breakdown."
-        },
-        {
-          "name": "find_wfh_stipend_bundle",
-          "source": "https://stipendfit.com",
-          "summary": "Rank BIFMA G1 anthropometrically valid standing desk + ergonomic chair (+ optional clamp-compatible monitor arm) bundles for height, weight, and WFH stipend budget."
-        },
-        {
-          "name": "check_ergonomic_fit",
-          "source": "https://stipendfit.com",
-          "summary": "Audit desk, chair, and monitor arm slugs for petite (<5'4\") traps, tall 45\"+ wobble, Secretlab MAGNUS Pro 10.5cm clamp traps, and Aeron A/B/C fixed seat depth."
-        },
-        {
-          "name": "solve_stipend_bundle",
-          "source": "https://stipendfit.com",
-          "summary": "Single-round-trip deterministic WFH stipend solver with IRS Accountable Plan vs Taxable LSA math, state sales tax, Truemed HSA/FSA guardrails, and hardware collision auto-injections."
-        },
-        {
-          "name": "compare_skus_diff",
-          "source": "https://watercertindex.com",
-          "summary": "Token-lean batch SKU delta diff (POST /api/v1/compare) for 2-5 product slugs on WaterCertIndex (water-air) or StipendFit (wfh-ergonomics)."
-        },
-        {
-          "name": "list_str_markets",
-          "source": "https://strpermitindex.com",
-          "summary": "Filter 83 primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
-        },
-        {
-          "name": "get_str_jurisdiction",
-          "source": "https://strpermitindex.com",
-          "summary": "Fetch complete primary-source STR ordinance dossier, permit cap, waitlist status, and .gov citation for a jurisdiction slug."
-        },
-        {
-          "name": "resolve_str_address",
-          "source": "https://strpermitindex.com",
-          "summary": "Resolve a US street address or lat/lon coordinates via US Census TIGER/Line boundaries to its governing STR jurisdiction and matched ordinance rules."
-        },
-        {
-          "name": "compare_str_markets",
-          "source": "https://strpermitindex.com",
-          "summary": "Compare two neighboring US STR jurisdictions (e.g., incorporated city vs unincorporated county) side-by-side."
-        },
-        {
-          "name": "check_str_verdict",
-          "source": "https://strpermitindex.com",
-          "summary": "Single-round-trip compact Atomic Verdict (verdict, deal_killers, waitlist/zoning map URLs) for a US STR jurisdiction slug or street address."
-        },
-        {
-          "name": "batch_compare_str_markets",
-          "source": "https://strpermitindex.com",
-          "summary": "Batch-compare 2 to 5 candidate US STR market slugs in a single call for a compact side-by-side regulatory delta table."
-        },
-        {
-          "name": "fips_solve_requirements",
-          "source": "https://fips.specverify.dev",
-          "summary": "Single-round-trip solver evaluating 27 enterprise vendors across FedRAMP, FIPS 140-3 (post-Sept-21-2026 sunset), GovRAMP, and HIPAA BAA tiers."
-        },
-        {
-          "name": "fips_compare_vendors",
-          "source": "https://fips.specverify.dev",
-          "summary": "Compare 2 to 5 enterprise SaaS/Cloud/AI vendors side-by-side and return delta-only compliance rows."
-        },
-        {
-          "name": "fips_search_fedramp",
-          "source": "https://fips.specverify.dev",
-          "summary": "Search all 652 official FedRAMP Marketplace products by CSP/CSO/ID, status, impact level, and service model."
-        },
-        {
-          "name": "fips_get_changelog",
-          "source": "https://fips.specverify.dev",
-          "summary": "Retrieve the nightly FedRAMP Marketplace diff ledger and dataset SHA-256 history (GET /api/v1/diff)."
-        },
-        {
-          "name": "codes_solve_project",
-          "source": "https://codes.specverify.dev",
-          "summary": "Single-round-trip US building code solver returning IBC/IRC/IECC/NEC editions, SolarAPP+ eligibility, and local amendment traps."
-        },
-        {
-          "name": "codes_lookup_city",
-          "source": "https://codes.specverify.dev",
-          "summary": "Fetch verified building code editions, AHJ portal, SolarAPP+ status, and transitions for one of 25 major US cities/counties."
-        },
-        {
-          "name": "codes_compare_cities",
-          "source": "https://codes.specverify.dev",
-          "summary": "Batch-compare 2 to 5 major US city/county building code jurisdictions side-by-side with delta-only rows."
-        },
-        {
-          "name": "codes_lookup_address",
-          "source": "https://codes.specverify.dev",
-          "summary": "Resolve any US street address across 30,467 FEMA BCAT jurisdictions + 25 curated cities to active IBC/IRC/IECC/NEC codes with Ed25519 attestation."
-        }
+        { "name": "query_water_filters", "summary": "Filter NSF 42/53/58/401 water filters & 3yr TCO." },
+        { "name": "compare_water_tco", "summary": "36-mo OEM filter TCO & certified vs tested_only." },
+        { "name": "find_wfh_stipend_bundle", "summary": "BIFMA G1 desk+chair stipend bundles." },
+        { "name": "check_ergonomic_fit", "summary": "Audit desk/chair/clamp anthropometric traps." },
+        { "name": "solve_stipend_bundle", "summary": "Taxable LSA vs Accountable Plan stipend solver." },
+        { "name": "compare_skus_diff", "summary": "Batch delta diff for 2-5 product slugs." },
+        { "name": "list_str_markets", "summary": "Filter 83 US STR ordinance markets." },
+        { "name": "get_str_jurisdiction", "summary": "Full primary-source STR ordinance dossier." },
+        { "name": "resolve_str_address", "summary": "Census TIGER/Line address to STR rules." },
+        { "name": "compare_str_markets", "summary": "Side-by-side comparison of 2 STR markets." },
+        { "name": "check_str_verdict", "summary": "Single-call Atomic STR Verdict + deal killers." },
+        { "name": "batch_compare_str_markets", "summary": "Batch-compare 2-5 US STR market slugs." },
+        { "name": "fips_solve_requirements", "summary": "FedRAMP, FIPS 140-3, GovRAMP & HIPAA BAA solver." },
+        { "name": "fips_compare_vendors", "summary": "Delta-only compliance diff for 2-5 vendors." },
+        { "name": "fips_search_fedramp", "summary": "Search 652 official FedRAMP Marketplace SKUs." },
+        { "name": "fips_get_changelog", "summary": "Nightly FedRAMP Marketplace diff ledger." },
+        { "name": "codes_solve_project", "summary": "US IBC/IRC/IECC/NEC & SolarAPP+ project solver." },
+        { "name": "codes_lookup_city", "summary": "Verified building codes & AHJ for 25 US cities." },
+        { "name": "codes_compare_cities", "summary": "Delta-only building code diff for 2-5 cities." },
+        { "name": "codes_lookup_address", "summary": "30,467-jurisdiction US Census + FEMA BCAT lookup." }
       ]
     }
   }
