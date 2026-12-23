@@ -1,12 +1,12 @@
 {
   "name": "specverify-mcp",
   "mcpName": "io.github.akashdesai-personal/specverify-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Zero-auth MCP server for SpecVerify Oracles — live NSF/WQA/IAPMO water filter certifications & 3-year OEM TCO (watercertindex.com), BIFMA G1 WFH ergonomic stipend bundles (stipendfit.com), and US short-term rental permit ordinances & Census boundary verification (strpermitindex.com).",
   "type": "module",
   "main": "./index.mjs",
   "bin": {
-    "specverify-mcp": "./index.mjs"
+    "specverify-mcp": "index.mjs"
   },
   "files": [
     "index.mjs",

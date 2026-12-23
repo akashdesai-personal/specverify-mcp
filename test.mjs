@@ -247,7 +247,7 @@ function runRegistryMetadataTests() {
   assert.equal(pkg.name, "specverify-mcp");
   assert.equal(pkg.mcpName, serverJson.name, "package.json mcpName must match server.json name");
   assert.equal(pkg.version, serverJson.version, "package.json version must match server.json version");
-  assert.equal(pkg.bin?.["specverify-mcp"], "./index.mjs");
+  assert.equal(pkg.bin?.["specverify-mcp"], "index.mjs");
   assert.equal(pkg.license, "MIT");
   assert.ok(serverJson.description.length > 0 && serverJson.description.length <= 100, "server.json description must be <= 100 chars");
   assert.equal(serverJson.packages?.[0]?.registryType, "npm");
