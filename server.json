@@ -3,7 +3,7 @@
   "name": "io.github.akashdesai-personal/specverify-mcp",
   "title": "SpecVerify MCP",
   "description": "Zero-auth verified specs: NSF water filters, BIFMA WFH ergonomics, and US STR permit ordinances.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://github.com/akashdesai-personal/specverify-mcp",
   "repository": {
     "url": "https://github.com/akashdesai-personal/specverify-mcp",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "specverify-mcp",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -53,7 +53,9 @@
             "list_str_markets",
             "get_str_jurisdiction",
             "resolve_str_address",
-            "compare_str_markets"
+            "compare_str_markets",
+            "check_str_verdict",
+            "batch_compare_str_markets"
           ]
         }
       ],
@@ -81,7 +83,7 @@
         {
           "name": "list_str_markets",
           "source": "https://strpermitindex.com",
-          "summary": "Filter 45+ primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
+          "summary": "Filter 83 primary-source US short-term rental jurisdictions by state, region, authority type, investor legality, permit transferability, and max TOT tax."
         },
         {
           "name": "get_str_jurisdiction",
@@ -97,6 +99,16 @@
           "name": "compare_str_markets",
           "source": "https://strpermitindex.com",
           "summary": "Compare two neighboring US STR jurisdictions (e.g., incorporated city vs unincorporated county) side-by-side."
+        },
+        {
+          "name": "check_str_verdict",
+          "source": "https://strpermitindex.com",
+          "summary": "Single-round-trip compact Atomic Verdict (verdict, deal_killers, waitlist/zoning map URLs) for a US STR jurisdiction slug or street address."
+        },
+        {
+          "name": "batch_compare_str_markets",
+          "source": "https://strpermitindex.com",
+          "summary": "Batch-compare 2 to 5 candidate US STR market slugs in a single call for a compact side-by-side regulatory delta table."
         }
       ]
     }

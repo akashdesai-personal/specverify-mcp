@@ -47,6 +47,35 @@ async function fetchJson(url, fetchImpl = fetch, toolName) {
   return response.json();
 }
 
+async function postJson(url, body, fetchImpl = fetch, toolName) {
+  if (typeof toolName !== "string" || !toolName.trim()) {
+    throw new Error(
+      "postJson requires a non-empty toolName for X-SpecVerify-Tool attribution."
+    );
+  }
+
+  const response = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": USER_AGENT,
+      "X-SpecVerify-Tool": toolName.trim(),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    const bodyText = await response.text().catch(() => "");
+    throw new Error(
+      `Upstream API ${url} returned HTTP ${response.status}: ${bodyText.slice(0, 300)}`
+    );
+  }
+
+  return response.json();
+}
+
 function calculateDeterministicTco(product, horizonMonths = 36) {
   const electricityRatePerKwh = 0.16;
   const dailyRunHours = 24;
@@ -328,7 +357,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: "list_str_markets",
     description:
-      "Query 45+ primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
+      "Query 83 primary-source verified US short-term rental (STR) jurisdictions from STR Permit Index (strpermitindex.com). " +
       "Zero auth required. Filter by state, region, jurisdiction_type (incorporated_city, mcd_town, or unincorporated_county), " +
       "investor_legal (non-owner-occupied legality), permit transferability, max lodging/TOT tax, and optional field projection. " +
       "Municipal ordinance data only—does not verify private HOA/CC&R restrictions or constitute legal advice.",
@@ -474,6 +503,66 @@ export const TOOL_DEFINITIONS = [
         },
       },
       required: ["slug_a", "slug_b"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_str_verdict",
+    description:
+      "Single-round-trip compact Atomic Verdict for any of 83 verified US short-term rental (STR) jurisdictions via STR Permit Index (strpermitindex.com/api/v1/check). " +
+      "Zero auth required. Pass either a jurisdiction slug (e.g. 'maui-county-hi') or a full US street address to receive a ~300-600 token verdict payload " +
+      "with verdict, deal_killers, disqualified_with_reason, official_waitlist_url, official_zoning_map_url, and disclaimer. " +
+      "Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "Check Single-Round-Trip Atomic STR Verdict",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: {
+          type: "string",
+          description:
+            "Canonical jurisdiction slug (e.g. 'maui-county-hi', 'san-diego-ca', 'austin-tx'). Mutually exclusive with 'address'.",
+        },
+        address: {
+          type: "string",
+          description:
+            "Full US street address including city, state, and ZIP for live Census TIGER/Line boundary resolution + Atomic Verdict. Mutually exclusive with 'slug'.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "batch_compare_str_markets",
+    description:
+      "Batch-compare 2 to 5 candidate US short-term rental (STR) jurisdiction slugs in a single round trip via STR Permit Index (POST strpermitindex.com/api/v1/compare). " +
+      "Zero auth required. Returns a compact side-by-side regulatory delta table covering investor legality, permit caps, transferability, TOT taxes, deal killers, and official waitlist/zoning map URLs. " +
+      "Municipal ordinance data only—does not verify HOA/CC&R restrictions or constitute legal advice.",
+    annotations: {
+      title: "Batch-Compare 2-5 US STR Markets Side by Side",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        slugs: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 2,
+          maxItems: 5,
+          description:
+            "2 to 5 candidate jurisdiction slugs to compare (e.g. ['maui-county-hi', 'austin-tx', 'san-diego-ca']).",
+        },
+      },
+      required: ["slugs"],
       additionalProperties: false,
     },
   },
@@ -1174,6 +1263,63 @@ async function handleCompareStrMarkets(args = {}, fetchImpl) {
   });
 }
 
+async function handleCheckStrVerdict(args = {}, fetchImpl) {
+  const rawSlug = typeof args.slug === "string" ? args.slug.trim() : "";
+  const rawAddress = typeof args.address === "string" ? args.address.trim() : "";
+
+  if (!rawSlug && !rawAddress) {
+    throw new Error(
+      "Provide either 'slug' (e.g. 'maui-county-hi') or 'address' (full US street address)."
+    );
+  }
+  if (rawSlug && rawAddress) {
+    throw new Error("Provide either 'slug' or 'address', not both.");
+  }
+
+  const params = new URLSearchParams();
+  if (rawSlug) {
+    params.set("slug", rawSlug.toLowerCase());
+  } else {
+    params.set("address", rawAddress);
+  }
+  params.set("format", "compact");
+
+  const url = `${STR_API_BASE}/api/v1/check?${params.toString()}`;
+  const data = await fetchJson(url, fetchImpl, "check_str_verdict");
+  return withStrDisclaimer({
+    source: "STR Permit Index (single-round-trip Atomic STR Verdict)",
+    canonical_site: STR_API_BASE,
+    query_url: url,
+    ...data,
+  });
+}
+
+async function handleBatchCompareStrMarkets(args = {}, fetchImpl) {
+  if (!Array.isArray(args.slugs) || args.slugs.length < 2 || args.slugs.length > 5) {
+    throw new Error(
+      "Parameter 'slugs' must be an array of 2 to 5 US STR jurisdiction slugs."
+    );
+  }
+  const slugs = args.slugs.map((raw, idx) => validateStrSlug(raw, `slugs[${idx}]`));
+  if (new Set(slugs).size !== slugs.length) {
+    throw new Error("Parameter 'slugs' must contain distinct jurisdiction slugs.");
+  }
+
+  const url = `${STR_API_BASE}/api/v1/compare`;
+  const data = await postJson(
+    url,
+    { slugs },
+    fetchImpl,
+    "batch_compare_str_markets"
+  );
+  return withStrDisclaimer({
+    source: "STR Permit Index (batch multi-market STR regulatory comparison)",
+    canonical_site: STR_API_BASE,
+    query_url: url,
+    ...data,
+  });
+}
+
 export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
   switch (name) {
     case "query_water_filters":
@@ -1192,6 +1338,10 @@ export async function executeTool(name, args = {}, { fetchImpl = fetch } = {}) {
       return handleResolveStrAddress(args, fetchImpl);
     case "compare_str_markets":
       return handleCompareStrMarkets(args, fetchImpl);
+    case "check_str_verdict":
+      return handleCheckStrVerdict(args, fetchImpl);
+    case "batch_compare_str_markets":
+      return handleBatchCompareStrMarkets(args, fetchImpl);
     default:
       throw new Error(
         `Unknown tool '${name}'. Available tools: ${TOOL_DEFINITIONS.map((t) => t.name).join(", ")}`

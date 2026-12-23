@@ -62,6 +62,31 @@ async function runHeaderAttributionUnitTests() {
       args: { slug_a: "south-lake-tahoe-ca", slug_b: "el-dorado-county-tahoe-ca" },
       mockBody: { market_a: {}, market_b: {} },
     },
+    {
+      name: "check_str_verdict",
+      args: { slug: "maui-county-hi" },
+      expectedMethod: "GET",
+      expectedUrl: "https://strpermitindex.com/api/v1/check?slug=maui-county-hi&format=compact",
+      mockBody: {
+        slug: "maui-county-hi",
+        verdict: "zoning_restricted",
+        deal_killers: ["Minatoya List phase-out"],
+        disqualified_with_reason: null,
+        official_waitlist_url: null,
+        official_zoning_map_url: "https://www.mauicounty.gov/",
+      },
+    },
+    {
+      name: "batch_compare_str_markets",
+      args: { slugs: ["maui-county-hi", "austin-tx", "san-diego-ca"] },
+      expectedMethod: "POST",
+      expectedUrl: "https://strpermitindex.com/api/v1/compare",
+      expectedBody: JSON.stringify({ slugs: ["maui-county-hi", "austin-tx", "san-diego-ca"] }),
+      mockBody: {
+        compared: 3,
+        markets: [],
+      },
+    },
   ];
 
   // Ensure unit test matrix covers every registered tool in TOOL_DEFINITIONS
@@ -74,7 +99,7 @@ async function runHeaderAttributionUnitTests() {
   for (const tc of testCases) {
     const calls = [];
     const mockFetch = async (url, init) => {
-      calls.push({ url, headers: init?.headers ?? {} });
+      calls.push({ url, method: init?.method, headers: init?.headers ?? {}, body: init?.body });
       return {
         ok: true,
         status: 200,
@@ -100,9 +125,19 @@ async function runHeaderAttributionUnitTests() {
       "application/json",
       `Expected Accept: application/json on ${tc.name}`
     );
+    if (tc.expectedMethod) {
+      assert.equal(calls[0].method, tc.expectedMethod, `Expected HTTP ${tc.expectedMethod} on ${tc.name}`);
+    }
+    if (tc.expectedUrl) {
+      assert.equal(calls[0].url, tc.expectedUrl, `Expected URL ${tc.expectedUrl} on ${tc.name}`);
+    }
+    if (tc.expectedBody !== undefined) {
+      assert.equal(calls[0].headers["Content-Type"], "application/json", `Expected Content-Type: application/json on ${tc.name}`);
+      assert.equal(calls[0].body, tc.expectedBody, `Expected POST body on ${tc.name}`);
+    }
   }
   console.log(
-    `PASS [1/11] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
+    `PASS [1/14] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
   );
 
   // Verify compare_str_markets 404 reversed-slug fallback also stamps both headers
@@ -133,7 +168,59 @@ async function runHeaderAttributionUnitTests() {
     assert.equal(call.headers["User-Agent"], expectedUserAgent);
     assert.equal(call.headers["X-SpecVerify-Tool"], "compare_str_markets");
   }
-  console.log("PASS [2/11] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+  console.log("PASS [2/14] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+
+  // Verify check_str_verdict address mode + batch_compare_str_markets input validation
+  const addrCalls = [];
+  const addrFetch = async (url, init) => {
+    addrCalls.push({ url, headers: init?.headers ?? {} });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ verdict: "legal_capped_waitlist", deal_killers: [] }),
+      text: async () => "{}",
+    };
+  };
+  const addrRes = await executeTool(
+    "check_str_verdict",
+    { address: "123 Main St, South Lake Tahoe, CA 96150" },
+    { fetchImpl: addrFetch }
+  );
+  assert.equal(addrCalls.length, 1);
+  assert.ok(
+    addrCalls[0].url.startsWith("https://strpermitindex.com/api/v1/check?address=") &&
+      addrCalls[0].url.endsWith("&format=compact"),
+    `Unexpected check_str_verdict address URL: ${addrCalls[0].url}`
+  );
+  assert.equal(addrCalls[0].headers["X-SpecVerify-Tool"], "check_str_verdict");
+  assert.ok(/hoa|cc&r/i.test(addrRes.disclaimer), "Expected disclaimer on check_str_verdict");
+
+  await assert.rejects(
+    () => executeTool("check_str_verdict", {}, { fetchImpl: addrFetch }),
+    /slug.*address/i
+  );
+  await assert.rejects(
+    () => executeTool("check_str_verdict", { slug: "austin-tx", address: "123 Main St" }, { fetchImpl: addrFetch }),
+    /not both/i
+  );
+  await assert.rejects(
+    () => executeTool("batch_compare_str_markets", { slugs: ["austin-tx"] }, { fetchImpl: addrFetch }),
+    /2 to 5/i
+  );
+  await assert.rejects(
+    () =>
+      executeTool(
+        "batch_compare_str_markets",
+        { slugs: ["a", "b", "c", "d", "e", "f"] },
+        { fetchImpl: addrFetch }
+      ),
+    /2 to 5/i
+  );
+  await assert.rejects(
+    () => executeTool("batch_compare_str_markets", { slugs: ["austin-tx", "austin-tx"] }, { fetchImpl: addrFetch }),
+    /distinct/i
+  );
+  console.log("PASS [3/14] unit/v1.2 -> check_str_verdict address mode + batch_compare_str_markets validation verified");
 }
 
 function runRegistryMetadataTests() {
@@ -162,7 +249,7 @@ function runRegistryMetadataTests() {
   assert.ok(smitheryYaml.includes("specverify-mcp"), "smithery.yaml must invoke specverify-mcp");
 
   console.log(
-    `PASS [3/11] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
+    `PASS [4/14] unit/registry -> server.json (${serverJson.description.length} chars), package.json, and smithery.yaml aligned`
   );
 }
 
@@ -184,11 +271,13 @@ async function runTests() {
   await client.connect(transport);
 
   try {
-    // 1. Verify tools/list returns all 8 expected tools with AX-SEO descriptions
+    // 1. Verify tools/list returns all 10 expected tools with AX-SEO descriptions
     const listed = await client.listTools();
     const names = listed.tools.map((t) => t.name).sort();
     assert.deepEqual(names, [
+      "batch_compare_str_markets",
       "check_ergonomic_fit",
+      "check_str_verdict",
       "compare_str_markets",
       "compare_water_tco",
       "find_wfh_stipend_bundle",
@@ -208,7 +297,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [4/11] tools/list -> 8 AX-SEO tools verified:", names.join(", "));
+    console.log("PASS [5/14] tools/list -> 10 AX-SEO tools verified:", names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -230,7 +319,7 @@ async function runTests() {
       assert.ok(item.product_url.startsWith("https://watercertindex.com/product/"));
     }
     console.log(
-      `PASS [5/11] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
+      `PASS [6/14] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
     );
 
     // 3. Live call: compare_water_tco (certified vs tested_only trap)
@@ -253,7 +342,7 @@ async function runTests() {
       "Expected express-water-ro5dx tested_only trap to be surfaced"
     );
     console.log(
-      `PASS [6/11] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
+      `PASS [7/14] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
     );
 
     // 4. Live call: find_wfh_stipend_bundle (tall user + monitor arm within $1,500)
@@ -277,7 +366,7 @@ async function runTests() {
       assert.ok(b.desk && b.chair && b.monitor_arm, "Expected desk, chair, and monitor_arm in bundle");
     }
     console.log(
-      `PASS [7/11] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
+      `PASS [8/14] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
     );
 
     // 5. Live call: check_ergonomic_fit (Secretlab 10.5cm clamp trap + petite trap + Aeron fixed seat depth)
@@ -312,7 +401,7 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [8/11] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [9/14] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
     // 6. Live call: list_str_markets
@@ -325,7 +414,7 @@ async function runTests() {
     assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
     assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
     assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
-    console.log(`PASS [9/11] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+    console.log(`PASS [10/14] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
 
     // 7. Live call: get_str_jurisdiction
     const strDetailRes = parseToolResult(
@@ -336,7 +425,7 @@ async function runTests() {
     );
     assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
     assert.ok(strDetailRes.official_source_url.startsWith("https://"));
-    console.log(`PASS [10/11] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+    console.log(`PASS [11/14] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
 
     // 8. Live call: compare_str_markets
     const strVsRes = parseToolResult(
@@ -349,9 +438,44 @@ async function runTests() {
       })
     );
     assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
-    console.log(`PASS [11/11] compare_str_markets -> ${strVsRes.canonical_url}`);
+    console.log(`PASS [12/14] compare_str_markets -> ${strVsRes.canonical_url}`);
 
-    console.log("\nALL 11 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
+    // 9. Live call: check_str_verdict
+    const verdictRes = parseToolResult(
+      await client.callTool({
+        name: "check_str_verdict",
+        arguments: { slug: "maui-county-hi" },
+      })
+    );
+    assert.ok(verdictRes.verdict, "Expected verdict field from check_str_verdict");
+    assert.ok(Array.isArray(verdictRes.deal_killers), "Expected deal_killers array from check_str_verdict");
+    assert.ok(/hoa|cc&r/i.test(verdictRes.disclaimer), "Expected non-HOA disclaimer on check_str_verdict");
+    console.log(
+      `PASS [13/14] check_str_verdict -> maui-county-hi verdict=${verdictRes.verdict}, deal_killers=${verdictRes.deal_killers.length}`
+    );
+
+    // 10. Live call: batch_compare_str_markets
+    const batchRes = parseToolResult(
+      await client.callTool({
+        name: "batch_compare_str_markets",
+        arguments: {
+          slugs: ["maui-county-hi", "austin-tx", "san-diego-ca"],
+        },
+      })
+    );
+    assert.ok(/hoa|cc&r/i.test(batchRes.disclaimer), "Expected non-HOA disclaimer on batch_compare_str_markets");
+    assert.equal(batchRes.count, 3, "Expected count=3 in batch_compare_str_markets response");
+    assert.ok(Array.isArray(batchRes.comparison), "Expected comparison array in batch_compare_str_markets response");
+    assert.equal(batchRes.comparison.length, 3, "Expected 3 markets in batch_compare_str_markets comparison");
+    for (const row of batchRes.comparison) {
+      assert.ok(row.verdict, `Expected verdict for ${row.slug}`);
+      assert.ok(Array.isArray(row.deal_killers), `Expected deal_killers array for ${row.slug}`);
+    }
+    console.log(
+      `PASS [14/14] batch_compare_str_markets -> compared ${batchRes.comparison.length} markets (${batchRes.comparison.map((r) => `${r.slug}=${r.verdict}`).join(", ")})`
+    );
+
+    console.log("\nALL 14 MCP UNIT & LIVE STDIO TESTS PASSED (0 errors).");
   } finally {
     await client.close();
   }
