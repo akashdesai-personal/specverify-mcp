@@ -13,6 +13,8 @@ const PKG = JSON.parse(
 export const MCP_VERSION = PKG.version;
 export const USER_AGENT = `specverify-mcp/${MCP_VERSION} (+https://github.com/akashdesai-personal/specverify-mcp)`;
 
+const FTC_AFFILIATE_DISCLOSURE =
+  "FTC Disclosure (16 CFR 255): SpecVerify Media may earn an affiliate commission on qualifying purchases via outbound /go/* links at no extra cost to you. Certification audits, anthropometric fit checks, and TCO math are strictly deterministic and never influenced by commissions.";
 const STR_LEGAL_DISCLAIMER =
   "Municipal ordinance data only—does not verify private HOA/CC&R restrictions and does not constitute legal advice. Verify with local planning departments before closing.";
 const ADU_LEGAL_DISCLAIMER =
@@ -399,6 +401,15 @@ export const TOOL_DEFINITIONS = [
           type: "string",
           enum: ["accountable_plan", "taxable_lsa"],
           description: "IRS Accountable Plan vs Taxable LSA.",
+        },
+        portal: {
+          type: "string",
+          enum: ["any", "benepass", "forma", "compt", "navia", "expensify"],
+          description: "Corporate stipend/LSA portal for receipt compliance & remanufactured SKU routing.",
+        },
+        single_vendor_only: {
+          type: "boolean",
+          description: "When true, restricts bundles to single-vendor commercial invoices.",
         },
         state: {
           type: "string",
@@ -1279,8 +1290,8 @@ async function handleCompareWaterTco(args = {}, fetchImpl) {
 }
 
 function isArmCompatibleWithDesk(desk, arm) {
-  if (desk.slug === "secretlab-magnus-pro") {
-    return arm.slug === "secretlab-magnus-monitor-arm";
+  if (desk.slug.startsWith("secretlab-magnus-pro")) {
+    return arm.slug.startsWith("secretlab-magnus-monitor-arm");
   }
   const thickness = desk.wfh?.desktop_thickness_in;
   const clampMin = arm.wfh?.monitor_arm_clamp_min_in;
@@ -1451,6 +1462,7 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
     total_valid_bundles: filtered.length,
     returned: Math.min(limit, filtered.length),
     bundles: filtered.slice(0, limit),
+    affiliate_disclosure: FTC_AFFILIATE_DISCLOSURE,
   };
 }
 
@@ -1561,11 +1573,11 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
         }
       }
 
-      if (item.slug === "secretlab-magnus-pro") {
+      if (item.slug.startsWith("secretlab-magnus-pro")) {
         flag(
           "warn",
           "SECRETLAB_10_5CM_CLAMP_TRAP",
-          "Secretlab MAGNUS Pro has a 10.5cm rear steel cable trough that blocks standard bottom-tightening C-clamps (e.g. Ergotron LX, Branch); requires a top-tightening arm such as 'secretlab-magnus-monitor-arm' (max 17.6 lbs single)."
+          "Secretlab MAGNUS Pro / Pro XL has a 10.5cm rear steel cable trough that blocks standard bottom-tightening C-clamps (e.g. Ergotron LX, Branch); requires a top-tightening arm such as 'secretlab-magnus-monitor-arm' (max 17.6 lbs) or 'secretlab-magnus-monitor-arm-heavy-duty' (17.6-35.2 lbs)."
         );
       }
     }
@@ -1658,12 +1670,12 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
 
   for (const desk of desks) {
     for (const arm of arms) {
-      if (desk.slug === "secretlab-magnus-pro" && arm.slug !== "secretlab-magnus-monitor-arm") {
+      if (desk.slug.startsWith("secretlab-magnus-pro") && !arm.slug.startsWith("secretlab-magnus-monitor-arm")) {
         crossItemTraps.push({
           severity: "fail",
           code: "SECRETLAB_CLAMP_INCOMPATIBLE",
           pair: [desk.slug, arm.slug],
-          message: `INCOMPATIBLE PAIR: '${arm.name}' uses a standard bottom-tightening C-clamp that collides with the Secretlab MAGNUS Pro 10.5cm rear steel cable trough. Swap to 'secretlab-magnus-monitor-arm' (top-tightening).`,
+          message: `INCOMPATIBLE PAIR: '${arm.name}' uses a standard bottom-tightening C-clamp that collides with the Secretlab MAGNUS Pro 10.5cm rear steel cable trough. Swap to 'secretlab-magnus-monitor-arm' or 'secretlab-magnus-monitor-arm-heavy-duty' (top-tightening).`,
         });
       } else if (!isArmCompatibleWithDesk(desk, arm)) {
         crossItemTraps.push({
@@ -1693,6 +1705,7 @@ async function handleCheckErgonomicFit(args = {}, fetchImpl) {
     bifma_targets: targets,
     cross_item_traps: crossItemTraps,
     item_audits: itemAudits,
+    affiliate_disclosure: FTC_AFFILIATE_DISCLOSURE,
     not_found_slugs: notFound,
     ...(notFound.length > 0 ? { available_slugs: Array.from(bySlug.keys()) } : {}),
   };
@@ -1896,6 +1909,8 @@ async function handleSolveStipendBundle(args = {}, fetchImpl) {
     "weight_lb",
     "budget_usd",
     "tax_plan",
+    "portal",
+    "single_vendor_only",
     "state",
     "desk_model",
     "user2_height_in",
