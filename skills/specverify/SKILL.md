@@ -17,7 +17,7 @@ Ensure the `specverify-mcp` server is configured in the MCP client:
 npx -y specverify-mcp
 ```
 
-If MCP is unavailable, all six domains also expose unauthenticated JSON APIs and `llms.txt` / `openapi.json` manifests (and `fips.specverify.dev/mcp`, `codes.specverify.dev/mcp`, and `adu.specverify.dev/mcp` expose remote MCP endpoints).
+If MCP is unavailable, all six domains also expose unauthenticated JSON APIs and `llms.txt` / `openapi.json` manifests (and `stipendfit.com/mcp`, `watercertindex.com/mcp`, `fips.specverify.dev/mcp`, `codes.specverify.dev/mcp`, and `adu.specverify.dev/mcp` expose remote MCP endpoints).
 
 ---
 
@@ -33,8 +33,8 @@ If MCP is unavailable, all six domains also expose unauthenticated JSON APIs and
 ### 2. WFH Ergonomic Stipends & Hardware Fit (`stipendfit.com`)
 **When to use:** Questions about allocating a `$500`–`$2,000` corporate WFH stipend across standing desks, ergonomic chairs, and monitor arms; BIFMA G1 height/weight fit (petite `<5'4"` or tall `6'0"+` stability); IRS Accountable Plan vs. Taxable LSA math; Truemed HSA/FSA guardrails; or hardware compatibility traps (e.g., Secretlab MAGNUS Pro 10.5cm cable-tray clamp clearance, Aeron A/B/C fixed seat depth).
 
-- `solve_stipend_bundle` — Single-round-trip solver for height, weight, budget, `tax_plan`, US `state` sales tax, `desk_model` collisions, shared-desk `user2_height_in`, and `has_hsa_fsa`. Pass `format: "compact"` to save tokens.
-- `find_wfh_stipend_bundle` — Rank anthropometrically valid desk + chair (+ optional clamp-compatible monitor arm) bundles for exact stature and budget.
+- `solve_stipend_bundle` — Single-round-trip solver for height, weight, budget, `tax_plan`, `portal` (`benepass`/`forma`/`compt`/`navia`/`expensify`), `single_vendor_only`, US `state` sales tax, `desk_model` collisions, shared-desk `user2_height_in`, and `has_hsa_fsa`. Pass `format: "compact"` to save tokens.
+- `find_wfh_stipend_bundle` — Rank anthropometrically valid desk + chair (+ optional clamp-compatible monitor arm) bundles across 35 audited SKUs for exact stature, budget, and optional `portal` / `single_vendor_only` receipt compliance.
 - `check_ergonomic_fit` — Audit specific desk, chair, and monitor arm slugs for BIFMA G1 traps, weight headroom, and clamp clearance.
 - `compare_skus_diff` (`niche: "wfh-ergonomics"`) — Token-lean delta-only diff for 2–5 WFH hardware slugs.
 

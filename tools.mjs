@@ -305,6 +305,19 @@ export const TOOL_DEFINITIONS = [
           description:
             "When true (recommended for 6'0\"+ / 72\"+ users), excludes standing desks with 'wobbly' or 'moderate' stability at 45\"+ height.",
         },
+        portal: {
+          type: "string",
+          enum: ["any", "benepass", "forma", "compt", "navia", "expensify"],
+          default: "any",
+          description:
+            "Optional corporate stipend/LSA portal for receipt compliance (strict portals like benepass/forma/compt/navia exclude remanufactured SKUs by default).",
+        },
+        single_vendor_only: {
+          type: "boolean",
+          default: false,
+          description:
+            "When true, restricts bundles to single-vendor commercial invoices (same brand across desk and chair).",
+        },
         limit: {
           type: "integer",
           minimum: 1,
@@ -1324,6 +1337,17 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
       : undefined;
   const includeMonitorArm = Boolean(args.include_monitor_arm);
   const requireRockSolid = Boolean(args.require_rock_solid_tall_stability);
+  const portal =
+    typeof args.portal === "string" &&
+    ["any", "benepass", "forma", "compt", "navia", "expensify"].includes(args.portal.toLowerCase())
+      ? args.portal.toLowerCase()
+      : "any";
+  const allowsRemanufactured = portal === "any" || portal === "expensify";
+  const singleVendorOnly = Boolean(args.single_vendor_only);
+  const isReman = (p) =>
+    p.slug.includes("remanufactured") ||
+    p.name.toLowerCase().includes("remanufactured") ||
+    p.name.toLowerCase().includes("refurbished");
   const limit = Number.isInteger(args.limit)
     ? Math.min(15, Math.max(1, args.limit))
     : 5;
@@ -1355,6 +1379,16 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
       if (stability === "wobbly" || stability === "moderate") continue;
     }
 
+    if (!allowsRemanufactured && (isReman(desk) || isReman(chair))) {
+      continue;
+    }
+
+    const isSingleVendor =
+      String(desk.brand || "").toLowerCase() === String(chair.brand || "").toLowerCase();
+    if (singleVendorOnly && !isSingleVendor) {
+      continue;
+    }
+
     const baseWarnings = Array.isArray(bundle.fit_warnings)
       ? [...bundle.fit_warnings]
       : [];
@@ -1381,6 +1415,7 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
           buy_url: `${WFH_API_BASE}/go/${chair.slug}`,
         },
         monitor_arm: null,
+        vendor_split: isSingleVendor ? "single_vendor" : "multi_vendor",
         total_price_usd: bundle.total_price_usd,
         stipend_remaining_usd: bundle.stipend_remaining_usd,
         fit_score: bundle.fit_score,
@@ -1433,6 +1468,11 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
           product_url: `${WFH_API_BASE}/product/${bestArm.slug}`,
           buy_url: `${WFH_API_BASE}/go/${bestArm.slug}`,
         },
+        vendor_split:
+          isSingleVendor &&
+          String(bestArm.brand || "").toLowerCase() === String(desk.brand || "").toLowerCase()
+            ? "single_vendor"
+            : "multi_vendor",
         total_price_usd: total,
         stipend_remaining_usd: round2(budgetUsd - total),
         fit_score: bundle.fit_score,
@@ -1457,6 +1497,8 @@ async function handleFindWfhStipendBundle(args = {}, fetchImpl) {
       weight_lbs: weightLbs ?? null,
       include_monitor_arm: includeMonitorArm,
       require_rock_solid_tall_stability: requireRockSolid,
+      portal,
+      single_vendor_only: singleVendorOnly,
     },
     bifma_targets: targets,
     total_valid_bundles: filtered.length,
