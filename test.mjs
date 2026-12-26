@@ -253,7 +253,7 @@ async function runHeaderAttributionUnitTests() {
     }
   }
   console.log(
-    `PASS [1/22] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
+    `PASS [1/28] unit/headers -> all ${testCases.length} tools stamp User-Agent (${expectedUserAgent}) + X-SpecVerify-Tool`
   );
 
   // Verify compare_str_markets 404 reversed-slug fallback also stamps both headers
@@ -284,7 +284,7 @@ async function runHeaderAttributionUnitTests() {
     assert.equal(call.headers["User-Agent"], expectedUserAgent);
     assert.equal(call.headers["X-SpecVerify-Tool"], "compare_str_markets");
   }
-  console.log("PASS [2/22] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
+  console.log("PASS [2/28] unit/headers -> compare_str_markets 404 fallback preserves User-Agent + X-SpecVerify-Tool");
 
   // Verify check_str_verdict address mode + batch_compare_str_markets input validation
   const addrCalls = [];
@@ -486,7 +486,7 @@ async function runTests() {
       );
       assert.equal(tool.inputSchema?.type, "object");
     }
-    console.log("PASS [5/22] tools/list -> 18 AX-SEO tools verified:", names.join(", "));
+    console.log(`PASS [5/28] tools/list -> ${names.length} AX-SEO tools verified:`, names.join(", "));
 
     // 2. Live call: query_water_filters (strict PFAS certified + NSF 58)
     const waterRes = parseToolResult(
@@ -508,7 +508,7 @@ async function runTests() {
       assert.ok(item.product_url.startsWith("https://watercertindex.com/product/"));
     }
     console.log(
-      `PASS [6/22] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
+      `PASS [6/28] query_water_filters -> ${waterRes.returned}/${waterRes.total_matched} certified systems (top: ${waterRes.items[0].slug}, 3yr TCO $${waterRes.items[0].tco_3yr_usd})`
     );
 
     // 3. Live call: compare_water_tco (certified vs tested_only trap)
@@ -531,7 +531,7 @@ async function runTests() {
       "Expected express-water-ro5dx tested_only trap to be surfaced"
     );
     console.log(
-      `PASS [7/22] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
+      `PASS [7/28] compare_water_tco -> cheapest=${tcoRes.cheapest_slug}, spread=$${tcoRes.tco_spread_usd}, tested_only traps surfaced`
     );
 
     // 4. Live call: find_wfh_stipend_bundle (tall user + monitor arm within $1,500)
@@ -555,7 +555,7 @@ async function runTests() {
       assert.ok(b.desk && b.chair && b.monitor_arm, "Expected desk, chair, and monitor_arm in bundle");
     }
     console.log(
-      `PASS [8/22] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
+      `PASS [8/28] find_wfh_stipend_bundle -> ${bundleRes.total_valid_bundles} valid bundles (top: ${bundleRes.bundles[0].desk.slug} + ${bundleRes.bundles[0].chair.slug} + ${bundleRes.bundles[0].monitor_arm.slug} = $${bundleRes.bundles[0].total_price_usd})`
     );
 
     // 5. Live call: check_ergonomic_fit (Secretlab 10.5cm clamp trap + petite trap + Aeron fixed seat depth)
@@ -590,7 +590,7 @@ async function runTests() {
       "Expected AERON_FIXED_SEAT_DEPTH_TRAP on Herman Miller Aeron Size B"
     );
     console.log(
-      `PASS [9/22] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
+      `PASS [9/28] check_ergonomic_fit -> verdict=${fitRes.overall_verdict}, cross_item_traps=${fitRes.cross_item_traps.length}, all 3 hardware traps caught`
     );
 
     // 6. Live call: list_str_markets
@@ -603,7 +603,7 @@ async function runTests() {
     assert.equal(strListRes.canonical_site, "https://strpermitindex.com");
     assert.ok(strListRes.returned > 0, "Expected at least 1 verified CA STR jurisdiction");
     assert.ok(/hoa|cc&r/i.test(strListRes.disclaimer), "Expected non-HOA disclaimer");
-    console.log(`PASS [10/22] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
+    console.log(`PASS [10/28] list_str_markets -> ${strListRes.returned}/${strListRes.total_matched} CA markets`);
 
     // 7. Live call: get_str_jurisdiction
     const strDetailRes = parseToolResult(
@@ -614,7 +614,7 @@ async function runTests() {
     );
     assert.equal(strDetailRes.slug, "south-lake-tahoe-ca");
     assert.ok(strDetailRes.official_source_url.startsWith("https://"));
-    console.log(`PASS [11/22] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
+    console.log(`PASS [11/28] get_str_jurisdiction -> ${strDetailRes.slug} (${strDetailRes.investor_non_owner_occupied_legal})`);
 
     // 8. Live call: compare_str_markets
     const strVsRes = parseToolResult(
@@ -627,7 +627,7 @@ async function runTests() {
       })
     );
     assert.ok(strVsRes.market_a && strVsRes.market_b, "Expected both markets in comparison");
-    console.log(`PASS [12/22] compare_str_markets -> ${strVsRes.canonical_url}`);
+    console.log(`PASS [12/28] compare_str_markets -> ${strVsRes.canonical_url}`);
 
     // 9. Live call: check_str_verdict
     const verdictRes = parseToolResult(
@@ -640,7 +640,7 @@ async function runTests() {
     assert.ok(Array.isArray(verdictRes.deal_killers), "Expected deal_killers array from check_str_verdict");
     assert.ok(/hoa|cc&r/i.test(verdictRes.disclaimer), "Expected non-HOA disclaimer on check_str_verdict");
     console.log(
-      `PASS [13/22] check_str_verdict -> maui-county-hi verdict=${verdictRes.verdict}, deal_killers=${verdictRes.deal_killers.length}`
+      `PASS [13/28] check_str_verdict -> maui-county-hi verdict=${verdictRes.verdict}, deal_killers=${verdictRes.deal_killers.length}`
     );
 
     // 10. Live call: batch_compare_str_markets
@@ -661,7 +661,7 @@ async function runTests() {
       assert.ok(Array.isArray(row.deal_killers), `Expected deal_killers array for ${row.slug}`);
     }
     console.log(
-      `PASS [14/22] batch_compare_str_markets -> compared ${batchRes.comparison.length} markets (${batchRes.comparison.map((r) => `${r.slug}=${r.verdict}`).join(", ")})`
+      `PASS [14/28] batch_compare_str_markets -> compared ${batchRes.comparison.length} markets (${batchRes.comparison.map((r) => `${r.slug}=${r.verdict}`).join(", ")})`
     );
 
     // 11. Live call: solve_stipend_bundle (IRS tax/LSA + Truemed + collision solver)
@@ -683,7 +683,7 @@ async function runTests() {
     assert.equal(solveRes.financial_compliance.est_lsa_income_tax_drag_usd, 450);
     assert.ok(solveRes.matched_bundles_count > 0, "Expected matched bundles from /api/v1/solve");
     console.log(
-      `PASS [15/22] solve_stipend_bundle -> ${solveRes.matched_bundles_count} bundles, LSA drag=$${solveRes.financial_compliance.est_lsa_income_tax_drag_usd}`
+      `PASS [15/28] solve_stipend_bundle -> ${solveRes.matched_bundles_count} bundles, LSA drag=$${solveRes.financial_compliance.est_lsa_income_tax_drag_usd}`
     );
 
     // 12. Live call: compare_skus_diff (POST /api/v1/compare token-lean delta_table)
@@ -701,7 +701,7 @@ async function runTests() {
     assert.ok(diffRes.delta_table.price_usd, "Expected price_usd in delta_table");
     assert.equal(diffRes.provenance.length, 2);
     console.log(
-      `PASS [16/22] compare_skus_diff -> ${diffRes.differing_fields_count} differing fields, ${diffRes.omitted_identical_fields.length} identical omitted`
+      `PASS [16/28] compare_skus_diff -> ${diffRes.differing_fields_count} differing fields, ${diffRes.omitted_identical_fields.length} identical omitted`
     );
 
     // 13. Live call: fips_solve_requirements
@@ -720,7 +720,7 @@ async function runTests() {
     assert.ok(fipsSolveRes.match_count > 0, "Expected matching vendors from fips_solve_requirements");
     assert.ok(Array.isArray(fipsSolveRes.disqualified_with_reason), "Expected disqualified_with_reason array");
     console.log(
-      `PASS [17/22] fips_solve_requirements -> ${fipsSolveRes.match_count} matched, ${fipsSolveRes.disqualified_count} disqualified`
+      `PASS [17/28] fips_solve_requirements -> ${fipsSolveRes.match_count} matched, ${fipsSolveRes.disqualified_count} disqualified`
     );
 
     // 14. Live call: fips_compare_vendors
@@ -734,7 +734,7 @@ async function runTests() {
     assert.equal(fipsCmpRes.vendors.length, 3);
     assert.ok(Array.isArray(fipsCmpRes.delta_only) && fipsCmpRes.delta_only.length > 0, "Expected delta_only rows");
     console.log(
-      `PASS [18/22] fips_compare_vendors -> compared ${fipsCmpRes.vendors.length} vendors, ${fipsCmpRes.delta_only.length} differing fields`
+      `PASS [18/28] fips_compare_vendors -> compared ${fipsCmpRes.vendors.length} vendors, ${fipsCmpRes.delta_only.length} differing fields`
     );
 
     // 15. Live call: fips_search_fedramp
@@ -749,7 +749,7 @@ async function runTests() {
     assert.ok(fedrampRes.returned >= 1 && fedrampRes.returned <= 5);
     assert.equal(fedrampRes.results[0].id, "FR2533155773");
     console.log(
-      `PASS [19/22] fips_search_fedramp -> ${fedrampRes.returned}/${fedrampRes.total_matches} matches (top: ${fedrampRes.results[0].id})`
+      `PASS [19/28] fips_search_fedramp -> ${fedrampRes.returned}/${fedrampRes.total_matches} matches (top: ${fedrampRes.results[0].id})`
     );
 
     // 16. Live call: codes_solve_project
@@ -767,7 +767,7 @@ async function runTests() {
     assert.equal(codesSolveRes.solarapp_eligible, true);
     assert.ok(codesSolveRes.codes?.ibc, "Expected IBC edition from codes_solve_project");
     console.log(
-      `PASS [20/22] codes_solve_project -> ${codesSolveRes.jurisdiction} solarapp_eligible=${codesSolveRes.solarapp_eligible}`
+      `PASS [20/28] codes_solve_project -> ${codesSolveRes.jurisdiction} solarapp_eligible=${codesSolveRes.solarapp_eligible}`
     );
 
     // 17. Live call: codes_lookup_city
@@ -782,7 +782,7 @@ async function runTests() {
     assert.ok(codesCityRes.ahj_name, "Expected ahj_name from codes_lookup_city");
     assert.equal(codesCityRes.markdown_url, "https://codes.specverify.dev/city/san-francisco.md");
     console.log(
-      `PASS [21/22] codes_lookup_city -> ${codesCityRes.slug} (${codesCityRes.ahj_name})`
+      `PASS [21/28] codes_lookup_city -> ${codesCityRes.slug} (${codesCityRes.ahj_name})`
     );
 
     // 18. Live call: codes_compare_cities
@@ -796,7 +796,7 @@ async function runTests() {
     assert.deepEqual(codesCmpRes.cities, ["san-francisco", "miami-dade"]);
     assert.ok(Array.isArray(codesCmpRes.deltas_only) && codesCmpRes.deltas_only.length > 0, "Expected deltas_only rows");
     console.log(
-      `PASS [22/24] codes_compare_cities -> compared ${codesCmpRes.cities.length} cities, ${codesCmpRes.deltas_only.length} differing fields`
+      `PASS [22/28] codes_compare_cities -> compared ${codesCmpRes.cities.length} cities, ${codesCmpRes.deltas_only.length} differing fields`
     );
 
     // 19. Live call: fips_get_changelog
@@ -809,7 +809,7 @@ async function runTests() {
     assert.equal(changelogRes.canonical_site, "https://fips.specverify.dev");
     assert.ok(Array.isArray(changelogRes.entries) && changelogRes.entries.length >= 1, "Expected changelog entries");
     console.log(
-      `PASS [23/24] fips_get_changelog -> ${changelogRes.entries.length} ledger entries`
+      `PASS [23/28] fips_get_changelog -> ${changelogRes.entries.length} ledger entries`
     );
 
     // 20. Live call: codes_lookup_address (nationwide 30,467-jurisdiction BCAT lookup)
