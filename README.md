@@ -9,7 +9,7 @@ Zero-auth, read-only Model Context Protocol (MCP) server exposing deterministic,
 - **[SpecVerify Codes](https://codes.specverify.dev)** — 25 major US cities/counties plus all 50 US state + DC building code baselines (IBC, IRC, IECC, NEC), AHJ portals, NREL SolarAPP+ eligibility, late-2026/Jan-2027 transition cutoffs, and local amendment traps.
 - **[CA ADU Permit Index](https://adu.specverify.dev)** — 42 primary-source verified California cities and unincorporated counties audited against active Gov. Code §§ 66310–66342 (SB 1211, AB 2533, AB 1033 separate-sale opt-ins, AB 1332 preapproved plans, Coastal/WUI overlays) with live US Census TIGER/Line boundary verification.
 
-**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs (`https://watercertindex.com/api/v1/query`, `https://stipendfit.com/api/v1/query`, `https://strpermitindex.com/api/v1/{query,check,compare,resolve-address}`, `https://fips.specverify.dev/{api/v1/solve,api/v1/compare,api/v1/diff,fedramp}`, `https://codes.specverify.dev/{api/v1/solve,api/v1/compare,api/v1/address,city/:slug}`, and `https://adu.specverify.dev/api/v1/{query,check,resolve-address,compare}`).
+**No API keys. No sign-up. Zero scraping.** Every tool calls live, deterministic JSON APIs across all 6 SpecVerify domains (`watercertindex.com`, `stipendfit.com`, `strpermitindex.com`, `fips.specverify.dev`, `codes.specverify.dev`, and `adu.specverify.dev` — see each domain's `/openapi.json` and `/llms.txt` below for exact REST endpoints).
 
 ---
 
